@@ -295,6 +295,18 @@ function AppShell() {
           <span style={{ marginLeft: 'auto', fontSize: '.72rem', fontWeight: 400, opacity: .7 }}>
             {autoSyncError || 'ข้อมูลบันทึกเฉพาะในเครื่องนี้ ถ้าเปลี่ยน browser หรือเครื่อง ข้อมูลอาจหาย'}
           </span>
+          {/* เครือข่ายมือถือ/ไฟร์วอลล์บางแห่งบล็อกสตรีม Firestore → สลับเป็น long polling (บังคับรายเครื่อง แล้วรีโหลด) */}
+          <button type="button" onClick={() => {
+            let on = false;
+            try { on = localStorage.getItem('kt_longpoll') === '1'; } catch { /* ignore */ }
+            try { if (on) localStorage.removeItem('kt_longpoll'); else localStorage.setItem('kt_longpoll', '1'); } catch { /* ignore */ }
+            window.location.reload();
+          }} style={{
+            flexShrink: 0, padding: '.3rem .7rem', borderRadius: '999px', border: '1px solid #fca5a5', background: '#fff',
+            color: '#991b1b', fontSize: '.72rem', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit',
+          }}>
+            📶 สลับโหมดเครือข่ายสำรอง
+          </button>
         </div>
       )}
 

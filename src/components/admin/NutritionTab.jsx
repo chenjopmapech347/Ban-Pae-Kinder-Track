@@ -178,9 +178,15 @@ export default function NutritionTab({ teacherClassFilter = null }) {
     classStudents.forEach(s => {
       const base = draftState[s.id] ?? buildDraft(null, [s], selDate)[s.id];
       const c = s.birthDate ? ageAt(s.birthDate, selDate) : null;
-      out[s.id] = c
+      const row = c
         ? { ...base, ageYear: c.ageYear, ageMonth: c.ageMonth, hasBirthDate: true }
         : { ...base, hasBirthDate: false };
+      // ช่องผลประเมินที่ยังว่างแต่มีน้ำหนัก/ส่วนสูงแล้ว → คำนวณให้เอง (ไม่ทับค่าที่ครูเลือกหรือบันทึกไว้)
+      if (row.weight > 0 || row.height > 0) {
+        const auto = autoCalc(row, genderOf(s));
+        ['weightForAge', 'heightForAge', 'weightForHeight'].forEach(f => { if (!row[f] && auto[f]) row[f] = auto[f]; });
+      }
+      out[s.id] = row;
     });
     return out;
   }, [draftState, classStudents, selDate]);

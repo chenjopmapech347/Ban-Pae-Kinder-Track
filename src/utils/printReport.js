@@ -10,6 +10,9 @@ import {
 } from '../data/reportConstants';
 import { levelLabel, PHYS_KEYS, PHYS_LABELS, GROWTH_MONTHS_T1, GROWTH_MONTHS_T2, monthRefDate, ageAt, genderOf } from './reportHelpers';
 
+// ข้อความที่ผู้ปกครอง/ครูพิมพ์เอง ต้อง escape ก่อนใส่ใน HTML ที่ใช้พิมพ์ (กันโค้ดแทรก)
+const escHtml = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
 export function printReport({ student, physData, growthRecords, devAssessment, attendanceSummary,
                        devDomains, teacherComments, parentComments, directorsComment,
                        academicYear, schoolName, schoolPhilosophy, schoolVision, schoolLogo,
@@ -634,21 +637,25 @@ export function printReport({ student, physData, growthRecords, devAssessment, a
       </div>
     </div>
 
-    <h2>6. ความคิดเห็นของครู</h2>
-    <p style="font-weight:700">ภาคเรียนที่ 1:</p>
-    <p style="min-height:44px;border:1px solid #d1d5db;border-radius:4px;padding:8px;font-size:.85rem">${teacherComments?.term1 || ''}</p>
-    <p style="font-weight:700">ภาคเรียนที่ 2:</p>
-    <p style="min-height:44px;border:1px solid #d1d5db;border-radius:4px;padding:8px;font-size:.85rem">${teacherComments?.term2 || ''}</p>
-
-    <h2>7. ความคิดเห็นของผู้ปกครอง</h2>
-    <p style="font-weight:700">ภาคเรียนที่ 1:</p>
-    <p style="min-height:44px;border:1px solid #d1d5db;border-radius:4px;padding:8px;font-size:.85rem">${parentComments?.term1 || ''}</p>
-    <p style="font-weight:700">ภาคเรียนที่ 2:</p>
-    <p style="min-height:44px;border:1px solid #d1d5db;border-radius:4px;padding:8px;font-size:.85rem">${parentComments?.term2 || ''}</p>
+    <h2>6. ความคิดเห็นของครูและผู้ปกครอง</h2>
+    <div style="break-inside:avoid;page-break-inside:avoid">
+    <p style="font-weight:700;margin-bottom:4px">ภาคเรียนที่ 1</p>
+    <p style="margin:2px 0;font-weight:600;font-size:.82rem">ความคิดเห็นของครู</p>
+    <p style="min-height:44px;border:1px solid #d1d5db;border-radius:4px;padding:8px;font-size:.85rem;white-space:pre-wrap">${escHtml(teacherComments?.term1)}</p>
+    <p style="margin:2px 0;font-weight:600;font-size:.82rem">ความคิดเห็นของผู้ปกครอง</p>
+    <p style="min-height:44px;border:1px solid #d1d5db;border-radius:4px;padding:8px;font-size:.85rem;white-space:pre-wrap">${escHtml(parentComments?.term1)}</p>
+    </div>
+    <div style="break-inside:avoid;page-break-inside:avoid;margin-top:10px">
+    <p style="font-weight:700;margin-bottom:4px">ภาคเรียนที่ 2</p>
+    <p style="margin:2px 0;font-weight:600;font-size:.82rem">ความคิดเห็นของครู</p>
+    <p style="min-height:44px;border:1px solid #d1d5db;border-radius:4px;padding:8px;font-size:.85rem;white-space:pre-wrap">${escHtml(teacherComments?.term2)}</p>
+    <p style="margin:2px 0;font-weight:600;font-size:.82rem">ความคิดเห็นของผู้ปกครอง</p>
+    <p style="min-height:44px;border:1px solid #d1d5db;border-radius:4px;padding:8px;font-size:.85rem;white-space:pre-wrap">${escHtml(parentComments?.term2)}</p>
+    </div>
 
     <div style="break-inside:avoid;page-break-inside:avoid">
-    <h2>8. ความคิดเห็นของผู้อำนวยการสถานศึกษา</h2>
-    <p style="min-height:44px;border:1px solid #d1d5db;border-radius:4px;padding:8px;font-size:.85rem">${directorsComment || ''}</p>
+    <h2>7. ความคิดเห็นของผู้อำนวยการสถานศึกษา</h2>
+    <p style="min-height:44px;border:1px solid #d1d5db;border-radius:4px;padding:8px;font-size:.85rem">${escHtml(directorsComment)}</p>
 
     ${overallLevel !== null ? `
     <div style="margin-top:14px;padding:10px 18px;border:1.5px solid #d1d5db;border-radius:8px;background:#f9fafb;font-size:.87rem;line-height:2;text-align:justify">

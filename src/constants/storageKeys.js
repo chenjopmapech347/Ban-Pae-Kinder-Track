@@ -28,6 +28,7 @@ export const STORAGE_KEYS = {
   lunchRecords:        'kt_lunchRecords',         // บันทึกการรับประทานอาหารกลางวันรายเดือน
   milkRecords:         'kt_milkRecords',          // บันทึกการดื่มนมรายเดือน
   nutritionRecords:    'kt_nutritionRecords',      // การประเมินภาวะโภชนาการ
+  parentCommentRecords: 'kt_parentCommentRecords', // ความคิดเห็นผู้ปกครองที่กรอกเองในเว็บ { `${studentId}__${year}`: {term1,term2,term1At,term2At} }
   studentReportRecords: 'kt_studentReportRecords', // สมุดรายงานประจำตัวเด็กปฐมวัย (อ.01)
   schoolPhilosophy:     'kt_schoolPhilosophy',     // ปรัชญาการศึกษาปฐมวัย
   schoolVision:         'kt_schoolVision',          // วิสัยทัศน์

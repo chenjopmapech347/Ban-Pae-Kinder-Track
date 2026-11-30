@@ -6,6 +6,7 @@ export default function ParentView() {
   const { user, students, setSelectedStudent,
     teachers, announcements,
     dailyRecords, syncPullFromFirebase, isFirebaseConfigured,
+    academicYear, parentCommentRecords, setParentCommentRecords, parentCommentDeadlines,
   } = useApp();
 
   const [refreshing, setRefreshing] = useState(false);
@@ -41,6 +42,26 @@ export default function ParentView() {
     });
     return { total: p + ab, present: p, absent: ab };
   }, [dailyRecords, student?.id]);
+
+  // ── ความคิดเห็นผู้ปกครอง (พิมพ์เองในเว็บ ไม่ต้องปริ้นท์กระดาษ) ──────────────────────
+  // เก็บแยกจากสมุดรายงานของครู: parentCommentRecords[`${studentId}__${ปีการศึกษา}`] = { term1, term2, term1At, term2At }
+  const cKey = student ? `${student.id}__${academicYear}` : null;
+  const savedC = (cKey && parentCommentRecords?.[cKey]) || {};
+  const [cDraft, setCDraft] = useState({ term1: null, term2: null }); // null = ยังไม่ได้แก้ (แสดงค่าที่บันทึกไว้)
+  const [cMsg, setCMsg] = useState('');
+  const todayISO = new Date().toLocaleDateString('sv-SE');
+  const lockedC = t => Boolean(parentCommentDeadlines?.[`term${t}`]) && todayISO > parentCommentDeadlines[`term${t}`];
+  const saveComment = t => {
+    if (!cKey || lockedC(t)) return;
+    const text = (cDraft[`term${t}`] ?? savedC[`term${t}`] ?? '').trim();
+    setParentCommentRecords(prev => ({
+      ...prev,
+      [cKey]: { ...(prev?.[cKey] ?? {}), [`term${t}`]: text, [`term${t}At`]: new Date().toISOString(), by: 'parent' },
+    }));
+    setCDraft(d => ({ ...d, [`term${t}`]: null }));
+    setCMsg(`✅ บันทึกความคิดเห็นภาคเรียนที่ ${t} แล้ว`);
+    setTimeout(() => setCMsg(''), 4000);
+  };
 
   if (!student) {
     return (
@@ -148,6 +169,42 @@ export default function ParentView() {
           ))}
         </div>
       )}
+
+
+      {/* ความคิดเห็นของผู้ปกครอง */}
+      <div {...ui('glass-card mb-6')}>
+        <h3 {...ui('mb-3')}>💬 ความคิดเห็นของผู้ปกครอง (ปีการศึกษา {academicYear})</h3>
+        <p style={{ fontSize: '.78rem', color: '#6b7280', margin: '0 0 .75rem' }}>
+          พิมพ์ความคิดเห็นต่อพัฒนาการของบุตร-หลานได้ที่นี่ ครูจะนำไปพิมพ์ในสมุดรายงานประจำตัว (อ.01) โดยไม่ต้องใช้กระดาษให้ปริ้นท์ซ้ำ
+        </p>
+        {[1, 2].map(t => {
+          const locked = lockedC(t);
+          const value = cDraft[`term${t}`] ?? savedC[`term${t}`] ?? '';
+          const dirty = cDraft[`term${t}`] !== null && cDraft[`term${t}`] !== (savedC[`term${t}`] ?? '');
+          return (
+            <div key={t} style={{ marginBottom: '1rem' }}>
+              <div style={{ fontWeight: 700, fontSize: '.82rem', marginBottom: '.3rem' }}>
+                ภาคเรียนที่ {t}
+                {locked && <span style={{ marginLeft: '.5rem', color: '#b45309', fontWeight: 600, fontSize: '.72rem' }}>🔒 หมดเวลารับความคิดเห็น ({parentCommentDeadlines[`term${t}`]})</span>}
+                {!locked && savedC[`term${t}At`] && <span style={{ marginLeft: '.5rem', color: '#059669', fontWeight: 600, fontSize: '.72rem' }}>✓ บันทึกแล้ว</span>}
+              </div>
+              <textarea
+                value={value} disabled={locked} rows={4} maxLength={800}
+                onChange={e => setCDraft(d => ({ ...d, [`term${t}`]: e.target.value }))}
+                placeholder={`ความคิดเห็นของผู้ปกครอง ภาคเรียนที่ ${t}...`}
+                style={{ width: '100%', boxSizing: 'border-box', padding: '8px 10px', border: '1px solid #d8b4fe', borderRadius: '8px', fontFamily: 'inherit', fontSize: '.85rem', resize: 'vertical', background: locked ? '#f3f4f6' : '#fff' }}
+              />
+              {!locked && (
+                <button type="button" onClick={() => saveComment(t)} disabled={!dirty}
+                  style={{ marginTop: '.35rem', padding: '.35rem 1rem', borderRadius: '999px', border: 'none', background: dirty ? '#7c3aed' : '#d1d5db', color: '#fff', fontWeight: 700, fontSize: '.8rem', cursor: dirty ? 'pointer' : 'not-allowed', fontFamily: 'inherit' }}>
+                  💾 บันทึก
+                </button>
+              )}
+            </div>
+          );
+        })}
+        {cMsg && <div style={{ fontSize: '.8rem', color: '#059669', fontWeight: 700 }}>{cMsg}</div>}
+      </div>
 
       {/* Teacher Info */}
       {classTeacher && (

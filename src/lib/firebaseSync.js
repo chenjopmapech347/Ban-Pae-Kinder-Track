@@ -46,7 +46,7 @@ const DAILY_FIELDS = [
   'dailyRecords', 'nutritionRecords', 'milkRecords', 'lunchRecords',
   'toothBrushRecords', 'healthCheckRecords', 'illnessCheckRecords',
   'dailyRoutineRecords', 'cornerRecords', 'innerCornerRecords',
-  'studentReportRecords', 'specialEvents', 'pickupRecords',
+  'studentReportRecords', 'parentCommentRecords', 'specialEvents', 'pickupRecords',
 ];
 
 // ชื่อห้องอาจมี "/" เช่น อ.1/1 → ใช้เป็น Firestore doc id ไม่ได้ → แปลงเป็น อ.1_1

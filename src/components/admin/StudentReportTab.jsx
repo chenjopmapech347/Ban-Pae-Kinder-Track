@@ -28,7 +28,7 @@ export default function StudentReportTab({ teacherClassFilter = null, initialStu
     students, teachers, academicYear, schoolName,
     schoolPhilosophy, schoolVision, schoolLogo, schoolDirectorName, yearDirectors, schools,
     dailyRecords, schoolTerms, holidays,
-    studentReportRecords, setStudentReportRecords,
+    studentReportRecords, setStudentReportRecords, parentCommentRecords, setParentCommentRecords,
     indicators, activities, assessmentTopics,
     aiApiKey,
     measurementDates,
@@ -152,7 +152,12 @@ export default function StudentReportTab({ teacherClassFilter = null, initialStu
   }, [student, rec?.devAssessment, nutritionRecords, toothBrushRecords, lunchRecords, healthCheckRecords, academicYear]);
   const healthServices = rec?.healthServices ?? [];
   const teacherComments  = rec?.teacherComments  ?? { term1: '', term2: '' };
-  const parentComments   = rec?.parentComments   ?? { term1: '', term2: '' };
+  // ความคิดเห็นผู้ปกครอง: ที่ผู้ปกครองพิมพ์เองในเว็บ (parentCommentRecords) ก่อน ถ้าไม่มีใช้ค่าเดิมในสมุดรายงาน
+  const webParent = (recKey && parentCommentRecords?.[recKey]) || {};
+  const parentComments   = {
+    term1: webParent.term1 || rec?.parentComments?.term1 || '',
+    term2: webParent.term2 || rec?.parentComments?.term2 || '',
+  };
   const directorsComment = rec?.directorsComment ?? '';
   const highlights       = rec?.highlights       ?? {};
 
@@ -1118,7 +1123,35 @@ export default function StudentReportTab({ teacherClassFilter = null, initialStu
                 })}
               </div>
 
-              {/* Parent Comments — removed input; data stored via ParentView */}
+              {/* Parent Comments — ผู้ปกครองพิมพ์เองในหน้าผู้ปกครอง · ครูดู/พิมพ์แทนได้ */}
+              <div style={{ background: '#faf5ff', border: '1.5px solid #e9d5ff', borderRadius: '12px', padding: '1rem 1.25rem' }}>
+                <div style={{ fontWeight: 800, fontSize: '.88rem', color: '#7c3aed', marginBottom: '.25rem' }}>
+                  👨‍👩‍👧 ความคิดเห็นของผู้ปกครอง
+                </div>
+                <div style={{ fontSize: '.74rem', color: '#6b7280', marginBottom: '.75rem' }}>
+                  ผู้ปกครองพิมพ์เองได้ในหน้าผู้ปกครอง · ถ้าผู้ปกครองไม่สะดวก ครูพิมพ์แทนได้ที่นี่ (ขึ้นในแบบฟอร์มพิมพ์ อ.01 ทั้งสองแบบ)
+                </div>
+                {[1, 2].map(t => (
+                  <div key={t} style={{ marginBottom: '.9rem' }}>
+                    <div style={{ fontWeight: 700, fontSize: '.8rem', color: '#374151', marginBottom: '.3rem' }}>
+                      ภาคเรียนที่ {t}
+                      {webParent[`term${t}At`] && <span style={{ marginLeft: '.5rem', color: '#059669', fontWeight: 600, fontSize: '.72rem' }}>
+                        ✓ {webParent.by === 'teacher' ? 'ครูบันทึก' : 'ผู้ปกครองบันทึก'} {String(webParent[`term${t}At`]).slice(0, 10)}
+                      </span>}
+                    </div>
+                    <textarea
+                      value={parentComments[`term${t}`]}
+                      onChange={e => recKey && setParentCommentRecords(prev => ({
+                        ...prev,
+                        [recKey]: { ...(prev?.[recKey] ?? {}), [`term${t}`]: e.target.value, [`term${t}At`]: new Date().toISOString(), by: 'teacher' },
+                      }))}
+                      rows={3}
+                      placeholder={`ความคิดเห็นของผู้ปกครอง ภาคเรียนที่ ${t}...`}
+                      style={{ width: '100%', padding: '8px 10px', border: '1px solid #d8b4fe', borderRadius: '8px', fontFamily: 'inherit', fontSize: '.82rem', resize: 'vertical', boxSizing: 'border-box', background: 'white' }}
+                    />
+                  </div>
+                ))}
+              </div>
 
               {/* Director's Comment — removed input; data stored via Admin panel */}
             </div>

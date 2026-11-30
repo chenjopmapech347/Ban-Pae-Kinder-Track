@@ -265,6 +265,7 @@ export function AppProvider({ children }) {
   const [dailyRoutineRecords, setDailyRoutineRecords] = useLocalStorage(STORAGE_KEYS.dailyRoutineRecords, {});
   const [specialEvents,       setSpecialEvents]       = useLocalStorage(STORAGE_KEYS.specialEvents,       {});
   const [studentReportRecords, setStudentReportRecords] = useLocalStorage(STORAGE_KEYS.studentReportRecords, {});
+  const [parentCommentRecords, setParentCommentRecords] = useLocalStorage(STORAGE_KEYS.parentCommentRecords, {});
   const [abilityAssessments,  setAbilityAssessments]  = useLocalStorage(STORAGE_KEYS.abilityAssessments, {});
   const [autoDevLedger,       setAutoDevLedger]       = useLocalStorage(STORAGE_KEYS.autoDevLedger, {});
   const [measurementDates, setMeasurementDates] = useLocalStorage(STORAGE_KEYS.measurementDates, {
@@ -509,6 +510,7 @@ export function AppProvider({ children }) {
     if (payload.classOuterCornerKeys) setClassOuterCornerKeys(payload.classOuterCornerKeys);
     if (payload.studentReportRecords) setStudentReportRecords(mergeDaily ? (prev) => deepMergeObjects(prev, payload.studentReportRecords) : payload.studentReportRecords);
     if (payload.specialEvents) setSpecialEvents(mergeDaily ? (prev) => deepMergeObjects(prev, payload.specialEvents) : payload.specialEvents);
+    if (payload.parentCommentRecords) setParentCommentRecords(mergeDaily ? (prev) => deepMergeObjects(prev, payload.parentCommentRecords) : payload.parentCommentRecords);
     if (payload.pickupRecords) setPickupRecords(mergeDaily ? (prev) => deepMergeObjects(prev, payload.pickupRecords) : payload.pickupRecords);
   }, [
     setStudents,
@@ -807,13 +809,14 @@ export function AppProvider({ children }) {
     cornerRecords,
     innerCornerRecords,
     studentReportRecords,
+    parentCommentRecords,
     specialEvents,
     pickupRecords,
   }), [
     dailyRecords, nutritionRecords, milkRecords, lunchRecords,
     toothBrushRecords, healthCheckRecords, illnessCheckRecords,
     dailyRoutineRecords, cornerRecords, innerCornerRecords,
-    studentReportRecords, specialEvents, pickupRecords,
+    studentReportRecords, parentCommentRecords, specialEvents, pickupRecords,
   ]);
 
   const syncPullFromFirebase = useCallback(async () => {
@@ -1178,7 +1181,7 @@ export function AppProvider({ children }) {
     dailyRecords, qaData, indicators, activities, activityLogs,
     pickupRecords, mediaRecords, cornerRecords, innerCornerRecords,
     healthCheckRecords, illnessCheckRecords, toothBrushRecords,
-    lunchRecords, milkRecords, nutritionRecords, dailyRoutineRecords, studentReportRecords,
+    lunchRecords, milkRecords, nutritionRecords, dailyRoutineRecords, studentReportRecords, parentCommentRecords,
     specialEvents, specialHolidays, abilityAssessments,
     cornerDefs, innerCornerDefs,
     // ตั้งค่าที่ต้องมีผลกับทุกเครื่องทันที (เดิมไม่ได้ watch → แก้แล้วไม่ถูกส่งขึ้น Firebase จนกว่าจะมีข้อมูลอื่นเปลี่ยน)
@@ -2231,6 +2234,8 @@ export function AppProvider({ children }) {
     // Student Report Book (อ.01)
     studentReportRecords,
     setStudentReportRecords,
+    parentCommentRecords,
+    setParentCommentRecords,
     // Measurement dates config (อ.01 physical section)
     measurementDates,
     setMeasurementDates,

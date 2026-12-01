@@ -180,7 +180,10 @@ function writeDailyBackup(data, payload) {
     studentCount: Array.isArray(payload.students) ? payload.students.length : 0,
     attendanceCount: payload.dailyRecords ? Object.keys(payload.dailyRecords).length : 0,
   };
+  const tb = performance.now();
+  syncDebug.backup = { ms: null };
   setDoc(doc(db, 'schools', SCHOOL_ID, 'snapshots', dateKey), { ...data, backupDate: dateKey })
+    .then(() => { syncDebug.backup.ms = Math.round(performance.now() - tb); })
     .then(() => setDoc(backupIndexRef(), { [dateKey]: meta }, { merge: true }))
     .catch(() => { lastBackupAt = 0; });
 }
@@ -200,7 +203,10 @@ export async function pushSnapshotToFirebase(payload) {
     // ยกเว้นความลับ: สั่งลบของเดิมที่เคยอัปไว้ด้วย deleteField()
     const latestData = { ...data };
     LOCAL_ONLY_KEYS.forEach(k => { latestData[k] = deleteField(); });
+    const ts0 = performance.now();
+    syncDebug.snap = { kb: Math.round(JSON.stringify(clean).length / 1024), ms: null };
     await setDoc(snapshotRef(), latestData, { merge: true });
+    syncDebug.snap.ms = Math.round(performance.now() - ts0);
 
     // สำรองรายวัน — 1 เอกสารต่อวัน (id = YYYY-MM-DD) เขียนทับด้วยสถานะล่าสุดของวันนั้น
     // non-blocking เพื่อไม่ให้ backup failure ทำให้ sync แสดงเป็น error
@@ -262,7 +268,24 @@ export async function pullDailyBackupById(docId) {
  * ไม่ลบ key ที่ Device B เขียนไว้ (ต่างจาก setDoc ที่ replace ทั้ง field)
  */
 // ลายนิ้วมือ (JSON) ของแต่ละ key ที่ส่ง/ดึงมาแล้ว — ส่งเฉพาะ key ที่เปลี่ยน แทนการส่งทั้งก้อนทุกครั้งที่บันทึก
+// ข้อมูลวินิจฉัยการส่งรอบล่าสุด (อ่านได้จาก localStorage.kt_syncTiming[].dbg) — ระบุว่าเอกสารไหนค้าง/ช้า
+const syncDebug = { pullMs: null, snap: null, backup: null, shards: [] };
+export function getSyncDebug() { return JSON.parse(JSON.stringify(syncDebug)); }
+export function resetSyncDebug() { syncDebug.pullMs = null; syncDebug.snap = null; syncDebug.backup = null; syncDebug.shards = []; }
 const dailySent = new Map();   // field -> Map(key -> json)
+// JSON แบบเรียง key คงที่ — Firestore คืน key ของ map เรียงตามตัวอักษร แต่ข้อมูลในเครื่องเรียงตามลำดับที่เพิ่ม
+// ถ้าใช้ JSON.stringify ตรง ๆ ข้อความจะต่างกันทั้งที่เนื้อหาเหมือนกัน → ระบบเข้าใจว่าทุก key เปลี่ยนและส่งทั้งก้อนซ้ำทุกครั้ง
+function stableJson(v) {
+  if (v === undefined || typeof v === 'function') return 'null';
+  if (v === null || typeof v !== 'object') return JSON.stringify(v);
+  if (Array.isArray(v)) return '[' + v.map(stableJson).join(',') + ']';
+  const parts = [];
+  for (const k of Object.keys(v).sort()) {
+    if (v[k] === undefined || typeof v[k] === 'function') continue;
+    parts.push(JSON.stringify(k) + ':' + stableJson(v[k]));
+  }
+  return '{' + parts.join(',') + '}';
+}
 function sentMap(field) {
   if (!dailySent.has(field)) dailySent.set(field, new Map());
   return dailySent.get(field);
@@ -274,7 +297,7 @@ export function seedDailyBaseline(payload) {
     const val = payload?.[field];
     if (!val || typeof val !== 'object') return;
     const m = sentMap(field);
-    Object.entries(val).forEach(([k, v]) => { m.set(k, JSON.stringify(v)); });
+    Object.entries(val).forEach(([k, v]) => { m.set(k, stableJson(v)); });
   });
 }
 
@@ -290,7 +313,7 @@ export async function pushDailyDataToFirebase(dailyData) {
       if (!val || typeof val !== 'object') continue;
       const m = sentMap(field);
       for (const [k, v] of Object.entries(val)) {
-        const json = JSON.stringify(v);
+        const json = stableJson(v);
         if (m.get(k) === json) continue;
         const id = shardId(field, bucketOf(k));
         if (!shards.has(id)) shards.set(id, { field, delta: {}, staged: [] });
@@ -301,12 +324,17 @@ export async function pushDailyDataToFirebase(dailyData) {
     }
     if (shards.size === 0) return { ok: true }; // ไม่มีข้อมูลใหม่ — ข้าม
     let firstErr = null;
+    syncDebug.shards = [];
     await Promise.all([...shards.entries()].map(async ([id, sh]) => {
+      const dbgEntry = { id, keys: Object.keys(sh.delta).length, kb: Math.round(JSON.stringify(sh.delta).length / 1024), ms: null };
+      syncDebug.shards.push(dbgEntry);
+      const tsh = performance.now();
       try {
         await setDoc(doc(db, 'schools', SCHOOL_ID, 'dailyData', id),
           { field: sh.field, updatedAt: serverTimestamp(), data: sh.delta }, { merge: true });
+        dbgEntry.ms = Math.round(performance.now() - tsh);
         sh.staged.forEach(([field, k, json]) => sentMap(field).set(k, json));   // จำเฉพาะ shard ที่เขียนสำเร็จ
-      } catch (e) { firstErr = firstErr ?? e; }
+      } catch (e) { dbgEntry.err = e?.code ?? e?.message ?? 'error'; firstErr = firstErr ?? e; }
     }));
     if (firstErr) return { ok: false, message: friendlyErr(firstErr) };
     return { ok: true };
@@ -370,7 +398,9 @@ export async function pullSnapshotFromFirebase() {
     return { ok: false, message: 'Firebase ยังไม่ได้ตั้งค่า — กรุณาสร้าง .env' };
   }
   try {
+    const tp = performance.now();
     const snap = await getDocFromServer(snapshotRef()); // force server — ข้าม browser cache
+    syncDebug.pullMs = Math.round(performance.now() - tp);
     if (!snap.exists()) {
       return { ok: false, message: 'ยังไม่มีข้อมูลบน Cloud — อัปโหลดก่อน' };
     }

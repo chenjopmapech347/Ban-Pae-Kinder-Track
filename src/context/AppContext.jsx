@@ -46,7 +46,7 @@ const LOGGED_SETTERS = {
 };
 const _lastLogged = {};
 import { AUTO_BASE_SOURCES, AUTO_ROUTINE_SOURCES, cornerSourcesFor } from '../utils/autoDevelopment';
-import { scheduleParentViewPush, pushSnapshotToFirebase, pullSnapshotFromFirebase, pullClassAssessments, pullAllClassAssessments, pushClassAssessments, pushAutoDevDay, pullAutoDevLedgers, listDailyBackups, pullDailyBackupById, pushDailyDataToFirebase, pullDailyDataFromFirebase, seedDailyBaseline } from '../lib/firebaseSync';
+import { scheduleParentViewPush, pushSnapshotToFirebase, pullSnapshotFromFirebase, pullClassAssessments, pullAllClassAssessments, pushClassAssessments, pushAutoDevDay, pullAutoDevLedgers, listDailyBackups, pullDailyBackupById, pushDailyDataToFirebase, pullDailyDataFromFirebase, seedDailyBaseline, getSyncDebug, resetSyncDebug } from '../lib/firebaseSync';
 
 import { firebaseLogin, firebaseLogout, onFirebaseAuthChange } from '../lib/firebaseAuth';
 import { SERVER_AUTH, parentLoginServer, fetchMyChild, currentClaims } from '../lib/serverAuth';
@@ -1111,6 +1111,7 @@ export function AppProvider({ children }) {
         const SYNC_TIMEOUT_MS = 25000;
         let timeoutId;
         // วัดเวลาแต่ละส่วนไว้ดูภายหลัง: localStorage 'kt_syncTiming' (20 รายการล่าสุด)
+        resetSyncDebug();
         const t0 = performance.now();
         const timing = { at: new Date().toISOString(), snapKB: snapChanged ? Math.round(snapStr.length / 1024) : 0, dailyKB: dailyChanged ? Math.round(dailyStr.length / 1024) : 0, snapMs: null, dailyMs: null };
         const snapPromise  = snapChanged  ? pushReconciled(payload).then(r => { timing.snapMs = Math.round(performance.now() - t0); return r; }) : Promise.resolve({ ok: true });
@@ -1131,6 +1132,7 @@ export function AppProvider({ children }) {
         clearTimeout(timeoutId);
         try {
           timing.totalMs = Math.round(performance.now() - t0);
+          timing.dbg = getSyncDebug();   // เอกสารไหนค้าง/ช้า (ms เป็น null = ยังไม่ได้รับการยืนยัน)
           timing.ok = !!(snapRes.ok && dailyRes.ok);
           const prevT = JSON.parse(localStorage.getItem('kt_syncTiming') || '[]');
           localStorage.setItem('kt_syncTiming', JSON.stringify([...prevT, timing].slice(-20)));

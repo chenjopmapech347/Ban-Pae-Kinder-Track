@@ -26,7 +26,7 @@ import { ui } from '../../ui/ui';
 export default function StudentReportTab({ teacherClassFilter = null, initialStudentId = null }) {
   const {
     
-    students, teachers, academicYear, schoolName,
+    students, teachers, academicYear, schoolName, currentTerm,
     schoolPhilosophy, schoolVision, schoolLogo, schoolDirectorName, yearDirectors, schools,
     dailyRecords, schoolTerms, holidays,
     studentReportRecords, setStudentReportRecords, parentCommentRecords, setParentCommentRecords,
@@ -897,7 +897,7 @@ export default function StudentReportTab({ teacherClassFilter = null, initialStu
                       <th style={{ padding: '7px 8px', border: '1px solid #e5e7eb', textAlign: 'center', width: '60px' }}>ตัวบ่งชี้</th>
                       <th style={{ padding: '7px 8px', border: '1px solid #e5e7eb', textAlign: 'center' }}>ตัวบ่งชี้คุณลักษณะที่พึงประสงค์</th>
                       <th style={{ padding: '7px 8px', border: '1px solid #e5e7eb', textAlign: 'center', width: '90px' }}>ภาคเรียน 1</th>
-                      <th style={{ padding: '7px 8px', border: '1px solid #e5e7eb', textAlign: 'center', width: '90px' }}>ภาคเรียน 2</th>
+                      {String(currentTerm) !== '1' && <th style={{ padding: '7px 8px', border: '1px solid #e5e7eb', textAlign: 'center', width: '90px' }}>ภาคเรียน 2</th>}
                       <th style={{ padding: '7px 8px', border: '1px solid #e5e7eb', textAlign: 'center', minWidth: '70px' }}>สรุปตลอดปี</th>
                     </tr>
                   </thead>
@@ -906,13 +906,13 @@ export default function StudentReportTab({ teacherClassFilter = null, initialStu
                       const _ds = (term) => domain.standards.flatMap(std =>
                         std.indicators.map(ind => ind.indScores[term]).filter(v => v !== null)
                       );
-                      const domainT2Scores = _ds('term2').length ? _ds('term2') : _ds('term1');
+                      const domainT2Scores = (String(currentTerm) !== '1' && _ds('term2').length) ? _ds('term2') : _ds('term1');
                       const domainYearly = domainT2Scores.length
                         ? Math.round(domainT2Scores.reduce((a,b)=>a+b,0)/domainT2Scores.length)
                         : null;
                       return [
                         <tr key={`dom-${domain.id}`} style={{ background: domain.bg }}>
-                          <td colSpan={4} style={{ padding: '5px 10px', border: '1px solid #e5e7eb', fontWeight: 900, fontSize: '.82rem', color: domain.color }}>
+                          <td colSpan={String(currentTerm) === '1' ? 3 : 4} style={{ padding: '5px 10px', border: '1px solid #e5e7eb', fontWeight: 900, fontSize: '.82rem', color: domain.color }}>
                             {domain.emoji} ด้าน{domain.label}
                           </td>
                           <td style={{ padding: '5px 10px', border: '1px solid #e5e7eb', textAlign: 'center', fontWeight: 900, fontSize: '.82rem', color: domain.color,
@@ -923,7 +923,7 @@ export default function StudentReportTab({ teacherClassFilter = null, initialStu
                         ...domain.standards.flatMap(std => std.indicators).map((ind, si) => {
                           const r = v => (v === null || v === undefined) ? null : Math.round(v);
                           const t1 = r(ind.indScores.term1);
-                          const t2 = r(ind.indScores.term2);
+                          const t2 = String(currentTerm) === '1' ? null : r(ind.indScores.term2);
                           return (
                             <tr key={`ind-${domain.id}-${ind.id}`} style={{ background: si % 2 === 0 ? 'white' : '#fafafa' }}>
                               <td style={{ padding: '6px 8px', border: '1px solid #e5e7eb', textAlign: 'center', fontWeight: 700, color: '#6b7280' }}>{String(ind.id).replace(/(\d)ข/g,'$1')}</td>
@@ -931,9 +931,11 @@ export default function StudentReportTab({ teacherClassFilter = null, initialStu
                               <td style={{ padding: '6px 8px', border: '1px solid #e5e7eb', textAlign: 'center', fontWeight: 800, ...(t1 ? levelColor(t1) : {}) }}>
                                 {t1 ?? '—'}
                               </td>
-                              <td style={{ padding: '6px 8px', border: '1px solid #e5e7eb', textAlign: 'center', fontWeight: 800, ...(t2 ? levelColor(t2) : {}) }}>
-                                {t2 ?? '—'}
-                              </td>
+                              {String(currentTerm) !== '1' && (
+                                <td style={{ padding: '6px 8px', border: '1px solid #e5e7eb', textAlign: 'center', fontWeight: 800, ...(t2 ? levelColor(t2) : {}) }}>
+                                  {t2 ?? '—'}
+                                </td>
+                              )}
                               <td style={{ padding: '6px 8px', border: '1px solid #e5e7eb', textAlign: 'center', fontWeight: 800, ...((t2 ?? t1) ? levelColor(t2 ?? t1) : {}) }}>
                                 {t2 ?? t1 ?? '—'}
                               </td>
@@ -959,7 +961,7 @@ export default function StudentReportTab({ teacherClassFilter = null, initialStu
               </div>
 
               {/* ── 4-Domain summary table + bar chart ── */}
-              <DomainSummarySection devDomains={devDomains} academicYear={academicYear} />
+              <DomainSummarySection devDomains={devDomains} academicYear={academicYear} hideTerm2={String(currentTerm) === '1'} />
 
 
               {/* ── เกณฑ์สรุปผลการตัดสิน ── */}

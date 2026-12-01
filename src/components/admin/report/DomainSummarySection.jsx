@@ -4,16 +4,17 @@
 // Props:
 //   devDomains    – array of domain objects with standards/indicators/scores
 //   academicYear  – string, e.g. '2567'
+//   hideTerm2     – true เมื่อเลือกภาคเรียนที่ 1 → ไม่แสดงผลภาคเรียนที่ 2
 
 import { levelColor } from './reportHelpers';
 
-export default function DomainSummarySection({ devDomains = [], academicYear = '' }) {
+export default function DomainSummarySection({ devDomains = [], academicYear = '', hideTerm2 = false }) {
   const uiData = devDomains.map(domain => {
     const allInds = domain.standards.flatMap(std => std.indicators);
     const t1 = allInds.map(i => i.indScores?.term1).filter(v => v !== null && v !== undefined);
     const t2 = allInds.map(i => i.indScores?.term2).filter(v => v !== null && v !== undefined);
     const avg1 = t1.length ? t1.reduce((a, b) => a + b, 0) / t1.length : null;
-    const avg2 = t2.length ? t2.reduce((a, b) => a + b, 0) / t2.length : null;
+    const avg2 = !hideTerm2 && t2.length ? t2.reduce((a, b) => a + b, 0) / t2.length : null;
     const avgY = avg2 !== null ? avg2 : avg1;
     return { label: domain.label, emoji: domain.emoji, avg1, avg2, avgY };
   });
@@ -59,8 +60,10 @@ export default function DomainSummarySection({ devDomains = [], academicYear = '
                 minWidth: '190px', color: '#5b21b6', fontWeight: 800 }}>ด้านพัฒนาการ</th>
               <th style={{ padding: '9px 14px', border: '1px solid #ddd6fe', textAlign: 'center',
                 width: '110px', color: '#1d4ed8', fontWeight: 800 }}>ภาคเรียนที่ ๑</th>
-              <th style={{ padding: '9px 14px', border: '1px solid #ddd6fe', textAlign: 'center',
-                width: '110px', color: '#b45309', fontWeight: 800 }}>ภาคเรียนที่ ๒</th>
+              {!hideTerm2 && (
+                <th style={{ padding: '9px 14px', border: '1px solid #ddd6fe', textAlign: 'center',
+                  width: '110px', color: '#b45309', fontWeight: 800 }}>ภาคเรียนที่ ๒</th>
+              )}
               <th style={{ padding: '9px 14px', border: '1px solid #ddd6fe', textAlign: 'center',
                 width: '120px', color: '#374151', fontWeight: 800 }}>สรุปปี {academicYear}</th>
             </tr>
@@ -72,7 +75,7 @@ export default function DomainSummarySection({ devDomains = [], academicYear = '
                   {d.emoji} ด้าน{d.label}
                 </td>
                 <td style={scoreCellStyle(d.avg1)}>{fmt(d.avg1)}</td>
-                <td style={scoreCellStyle(d.avg2)}>{fmt(d.avg2)}</td>
+                {!hideTerm2 && <td style={scoreCellStyle(d.avg2)}>{fmt(d.avg2)}</td>}
                 <td style={scoreCellStyle(d.avgY)}>{fmt(d.avgY)}</td>
               </tr>
             ))}
@@ -81,13 +84,13 @@ export default function DomainSummarySection({ devDomains = [], academicYear = '
                 ⭐ สรุปผลการประเมินเฉลี่ยรวมทุกด้าน
               </td>
               <td style={{ ...scoreCellStyle(oAvg1), fontWeight: 800 }}>{fmt(oAvg1)}</td>
-              <td style={{ ...scoreCellStyle(oAvg2), fontWeight: 800 }}>{fmt(oAvg2)}</td>
+              {!hideTerm2 && <td style={{ ...scoreCellStyle(oAvg2), fontWeight: 800 }}>{fmt(oAvg2)}</td>}
               <td style={{ ...scoreCellStyle(oAvgY), fontWeight: 800 }}>{fmt(oAvgY)}</td>
             </tr>
           </tbody>
         </table>
         <div style={{ marginTop: '.4rem', fontSize: '.7rem', color: '#6b7280' }}>
-          หมายเหตุ: คะแนนเฉลี่ยจากตัวชี้วัดทั้งหมดในแต่ละด้าน (คะแนนเต็ม 3) · สรุปปีใช้ผลภาคเรียนที่ 2 เป็นหลัก
+          หมายเหตุ: คะแนนเฉลี่ยจากตัวชี้วัดทั้งหมดในแต่ละด้าน (คะแนนเต็ม 3) · {hideTerm2 ? 'ขณะนี้สรุปจากผลภาคเรียนที่ 1' : 'สรุปปีใช้ผลภาคเรียนที่ 2 เป็นหลัก'}
         </div>
       </div>
 
@@ -106,7 +109,7 @@ export default function DomainSummarySection({ devDomains = [], academicYear = '
             { color: '#3b82f6', label: 'ภาคเรียนที่ ๑' },
             { color: '#f59e0b', label: 'ภาคเรียนที่ ๒' },
             { color: '#9ca3af', label: 'สรุปปี' },
-          ].map(({ color, label }) => (
+          ].filter(l => !(hideTerm2 && l.label === 'ภาคเรียนที่ ๒')).map(({ color, label }) => (
             <div key={label} style={{ display: 'flex', alignItems: 'center', gap: '.35rem', fontSize: '.74rem' }}>
               <div style={{ width: 12, height: 12, borderRadius: 3, background: color, flexShrink: 0 }} />
               <span>{label}</span>
@@ -132,7 +135,7 @@ export default function DomainSummarySection({ devDomains = [], academicYear = '
                   { avg: g.avg1, color: '#3b82f6' },
                   { avg: g.avg2, color: '#f59e0b' },
                   { avg: g.avgY, color: '#9ca3af' },
-                ].map(({ avg, color }, bi) => (
+                ].filter((_, bi) => !(hideTerm2 && bi === 1)).map(({ avg, color }, bi) => (
                   <div key={bi} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center',
                     justifyContent: 'flex-end', height: '100%' }}>
                     {avg !== null && (

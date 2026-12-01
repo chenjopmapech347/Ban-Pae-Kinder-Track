@@ -76,5 +76,5 @@ export const OUTDOOR_KEY_ACTIVITY_NO = {  // แหล่งเรียนร�
   ef: [42, 28, 34, 24],
   computerRoom: [42], com: [42],
   trafficSign: [20, 18],
-  pe: [4, 8, 9, 10, 16],
+  pe: [4, 7, 8, 9, 10, 11, 16],
 };

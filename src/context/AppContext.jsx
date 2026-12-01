@@ -59,6 +59,14 @@ import {
 
 const AppContext = createContext(null);
 
+// กิจกรรม 46–49 (หลักสูตร 2568) ต้องมีเสมอ — snapshot เก่าในระบบที่ไม่มี 4 ข้อนี้ เคยทับกิจกรรมในเครื่องจนหาย
+// เติมเฉพาะรหัสที่ขาด ไม่แตะรายการที่มีอยู่
+const ensureCurriculumActivities = (list) => {
+  const have = new Set((list ?? []).map(a => a.id));
+  const add = INITIAL_ACTIVITIES.filter(a => Number(a.no) >= 46 && !have.has(a.id));
+  return add.length ? [...(list ?? []), ...add] : list;
+};
+
 // รวมแมปซ้อนแบบลึก — ค่าใน b ทับค่าใน a ที่ใบเดียวกัน ส่วนที่มีแต่ใน a ยังอยู่ (ใช้รวมข้อมูลรายวันจากเมฆกับในเครื่อง)
 // ตัดข้อมูลหนักออกจากนักเรียนก่อนส่ง/เทียบ (รูป base64 + คะแนน indicators ที่เก็บแยกใน classAssessments)
 function stripStudentForSync(s) {
@@ -334,6 +342,7 @@ export function AppProvider({ children }) {
     const BATCHES = [
       { flag: 'kt_actMig_46_48', nos: ['46', '47', '48'] },
       { flag: 'kt_actMig_49',    nos: ['49'] },
+      { flag: 'kt_actMig_46_49_v2', nos: ['46', '47', '48', '49'] },   // เติมซ้ำ: เครื่องที่ 46–49 หายไปหลัง pull snapshot เก่า
     ];
     BATCHES.forEach(({ flag, nos }) => {
       try { if (localStorage.getItem(flag)) return; } catch { /* ignore */ }
@@ -488,7 +497,7 @@ export function AppProvider({ children }) {
         setIndicators(incoming);
       }
     }
-    if (payload.activities) setActivities(payload.activities);
+    if (payload.activities) setActivities(ensureCurriculumActivities(payload.activities));
     if (payload.activityLogs) setActivityLogs(payload.activityLogs);
     if (payload.mediaRecords) setMediaRecords(payload.mediaRecords);
     if (payload.mediaBorrowRecords) setMediaBorrowRecords(payload.mediaBorrowRecords);

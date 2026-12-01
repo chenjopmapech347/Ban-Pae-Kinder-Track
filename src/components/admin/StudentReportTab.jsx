@@ -18,7 +18,7 @@ import {
   DEV_ASSESS_DOMAINS,
 } from '../../data/reportConstants';
 import { calcGrowthLevels, levelColor, getActivityTermScore, getIndicatorTermScore, gradeLabelOf, suggestLevelFromIndicator, genderOf, ageAt, PHYS_KEYS, PHYS_LABELS, PHYS_MONTH_HINTS, emptyPhys, GROWTH_MONTHS_T1, GROWTH_MONTHS_T2, GROWTH_MONTHS_ALL, monthRefDate, buildNutritionIndex, emptyGrowth, domainAllComponents, emptyDevAssess, devAssessDomainAvg, computeDevAssessFill, derivedAbilityLevels } from '../../utils/reportHelpers';
-import { withAutoDev, withNutritionDev } from '../../utils/autoDevelopment';
+import { withAutoDev, withNutritionDev, withYearScores } from '../../utils/autoDevelopment';
 import { printReport } from '../../utils/printReport';
 import { buildDevDomains } from '../../utils/buildDevDomains';
 import { ui } from '../../ui/ui';
@@ -67,11 +67,11 @@ export default function StudentReportTab({ teacherClassFilter = null, initialStu
 
   // นักเรียน + คะแนนพัฒนาการที่ระบบเติมจากเช็คชื่อ (เฉพาะกิจกรรมที่ครูยังไม่ให้คะแนน)
   const student = useMemo(() =>
-    withNutritionDev(withAutoDev((() => {
+    withNutritionDev(withAutoDev(withYearScores((() => {
       const st = students.find(s => String(s.id) === String(selStudentId)) ?? null;
       // ลาออกแล้ว: ไม่แสดง เว้นแต่เปิดตัวเลือก "แสดงนักเรียนที่ลาออก" (ผู้ปกครองที่เปิดจากหน้าบุตรไม่เกี่ยว)
       return st && !initialStudentId && !showWithdrawn && isWithdrawnNow(st) ? null : st;
-    })(), autoDevLedger), nutritionRecords, academicYear)
+    })(), academicYear), autoDevLedger, academicYear), nutritionRecords, academicYear)
   , [students, selStudentId, autoDevLedger, showWithdrawn, initialStudentId, nutritionRecords, academicYear]);
 
   // ── record key ────────────────────────────────────────────────────────────
@@ -106,7 +106,10 @@ export default function StudentReportTab({ teacherClassFilter = null, initialStu
     const result = {};
     PHYS_KEYS.forEach((k, i) => {
       const r = { ...(raw[k] ?? { date: '', weight: '', height: '', weightLevel: 0, heightLevel: 0 }) };
-      r.date = r.date || (measurementDates?.[k] ?? '');
+      // วันที่ที่ตั้งในเมนู "กำหนดวันวัดน้ำหนัก/ส่วนสูง" เก็บเป็น ปี-เดือน (YYYY-MM) → แปลงเป็นวันที่เต็ม (วันที่ 15 ตามที่ใช้อ้างอิงอยู่แล้ว)
+      // ไม่งั้นช่องวันที่ (type=date) ไม่รับค่าและแสดงว่าง
+      const md = String(measurementDates?.[k] ?? '');
+      r.date = r.date || (/^\d{4}-\d{2}$/.test(md) ? `${md}-15` : md);
       // ถ้าครูยังไม่กรอกเองในสมุดพก → ดึงจากเมนูภาวะโภชนาการ (เดือนที่กำหนดไว้ หรือเดือนมาตรฐานของรอบนั้น)
       if (!r.weight && !r.height) {
         const ym = (measurementDates?.[k] && String(measurementDates[k]).slice(0, 7))

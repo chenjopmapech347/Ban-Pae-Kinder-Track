@@ -5,6 +5,7 @@ import { pushClassAssessments } from '../../lib/firebaseSync';
 import { INDICATORS_DATA_68 } from '../../data/indicatorsData_68';
 import { SOURCE_ACTIVITY_NO } from '../../data/evaluationConstants';
 import { COMPETENCY_ACTIVITY_MAP } from '../../data/competencyActivityMap';
+import { withYearScores, dateInAcademicYear, academicYearRange } from '../../utils/autoDevelopment';
 
 // กรอกคะแนนกิจกรรมแบบตาราง: แถว = เด็ก, คอลัมน์ = กิจกรรม (หลักสูตร 2568)
 // บันทึกลง student.assessments.indicators[indKey][actId].r1/r3 รูปแบบเดียวกับแท็บ "ประเมินพัฒนาการ"
@@ -46,12 +47,12 @@ const PRESETS = [
 ];
 
 export default function BulkActivityScoreTab({ teacherClassFilter }) {
-  const { students, setStudents, role, user, allClassNames, addActivityLog } = useApp();
+  const { students, setStudents, role, user, allClassNames, addActivityLog, academicYear, currentTerm } = useApp();
   const isTeacher = role === 'teacher';
   const lockedClass = teacherClassFilter ?? (isTeacher ? user?.className : null);
 
   const [selClass, setSelClass] = useState(lockedClass ?? '');
-  const [term, setTerm] = useState(1);
+  const [term, setTerm] = useState(String(currentTerm) === '2' ? 2 : 1);
   const [assessDate, setAssessDate] = useState(todayISO());
   const [preset, setPreset] = useState('missing');
   const [draft, setDraft] = useState({});   // { `${sid}|${no}`: 0-3 }
@@ -63,8 +64,16 @@ export default function BulkActivityScoreTab({ teacherClassFilter }) {
     () => students.filter(s => s.className === selClass && !String(s.name).startsWith('(ว่าง)')).sort(compareStudents),
     [students, selClass]
   );
+  // มุมมองคะแนนตามปีการศึกษาที่เลือก: คะแนนของปีก่อนไม่แสดงเป็น "กรอกแล้ว" ในปีใหม่ (ตรงกับที่สมุดรายงานนับ)
+  const viewById = useMemo(() => {
+    const m = new Map();
+    rows.forEach(s => m.set(String(s.id), withYearScores(s, academicYear)));
+    return m;
+  }, [rows, academicYear]);
+  const yr = academicYearRange(academicYear);
+  const dateOk = !yr || !assessDate || dateInAcademicYear(assessDate, academicYear);
 
-  const stored = (s, no) => s.assessments?.indicators?.[ALL_ACTS[no].indKey]?.[ALL_ACTS[no].id]?.[`r${round}`] ?? 0;
+  const stored = (s, no) => (viewById.get(String(s.id)) ?? s).assessments?.indicators?.[ALL_ACTS[no].indKey]?.[ALL_ACTS[no].id]?.[`r${round}`] ?? 0;
   const val = (s, no) => {
     const k = `${s.id}|${no}`;
     return k in draft ? draft[k] : stored(s, no);
@@ -82,7 +91,7 @@ export default function BulkActivityScoreTab({ teacherClassFilter }) {
   });
 
   const save = () => {
-    if (!dirty.length) return;
+    if (!dirty.length || !dateOk) return;
     const now = new Date().toISOString();
     const changes = {};
     dirty.forEach(k => { changes[k] = draft[k]; });
@@ -145,9 +154,16 @@ export default function BulkActivityScoreTab({ teacherClassFilter }) {
           <option value={2}>ภาคเรียนที่ 2</option>
         </select>
         <label style={{ fontSize: '.78rem', color: '#374151' }}>วันที่ประเมิน{' '}
-          <input type="date" value={assessDate} onChange={e => setAssessDate(e.target.value)} style={field} />
+          <input type="date" value={assessDate} onChange={e => setAssessDate(e.target.value)}
+            style={{ ...field, ...(dateOk ? {} : { borderColor: '#dc2626', background: '#fef2f2' }) }} />
         </label>
+        {yr && <span style={{ fontSize: '.72rem', color: '#6b7280' }}>ปีการศึกษา {academicYear} ({yr.from} ถึง {yr.to})</span>}
       </div>
+      {!dateOk && (
+        <div style={{ marginBottom: '.7rem', padding: '.45rem .7rem', borderRadius: '6px', background: '#fef2f2', border: '1px solid #fca5a5', color: '#7f1d1d', fontSize: '.78rem' }}>
+          ⚠️ วันที่ประเมินอยู่นอกปีการศึกษา {academicYear} สมุดรายงานจะไม่นับคะแนนนี้ กรุณาแก้วันที่ หรือเปลี่ยนปีการศึกษาก่อนบันทึก
+        </div>
+      )}
 
       <div style={{ display: 'flex', gap: '.4rem', flexWrap: 'wrap', marginBottom: '.8rem' }}>
         {PRESETS.map(p => (
@@ -171,6 +187,7 @@ export default function BulkActivityScoreTab({ teacherClassFilter }) {
                       style={{ position: 'sticky', top: 0, zIndex: 2, background: '#f9fafb', padding: '.3rem .35rem', borderBottom: '1px solid #e5e7eb', minWidth: '84px', maxWidth: '110px', verticalAlign: 'top' }}>
                       <div style={{ fontWeight: 700, color: '#4f46e5' }}>#{n}</div>
                       <div style={{ fontWeight: 400, color: '#6b7280', fontSize: '.68rem', lineHeight: 1.2, maxHeight: '3.6em', overflow: 'hidden' }}>{ALL_ACTS[n].label}</div>
+                      <div style={{ fontSize: '.66rem', color: '#9ca3af' }}>{rows.filter(s => stored(s, n) > 0).length}/{rows.length}</div>
                       <button type="button" onClick={() => fillCol(n, 3)}
                         style={{ marginTop: '.2rem', fontSize: '.66rem', padding: '.1rem .35rem', border: '1px solid #6ee7b7', background: '#ecfdf5', color: '#065f46', borderRadius: '4px', cursor: 'pointer', fontFamily: 'inherit' }}>
                         ทั้งห้อง=3
@@ -207,9 +224,9 @@ export default function BulkActivityScoreTab({ teacherClassFilter }) {
           </div>
 
           <div style={{ display: 'flex', gap: '.7rem', alignItems: 'center', marginTop: '.8rem', flexWrap: 'wrap' }}>
-            <button type="button" onClick={save} disabled={!dirty.length}
+            <button type="button" onClick={save} disabled={!dirty.length || !dateOk}
               style={{ padding: '.5rem 1.2rem', borderRadius: '8px', border: 'none', fontWeight: 700, fontFamily: 'inherit',
-                cursor: dirty.length ? 'pointer' : 'default', background: dirty.length ? '#4f46e5' : '#e5e7eb', color: dirty.length ? '#fff' : '#9ca3af' }}>
+                cursor: dirty.length && dateOk ? 'pointer' : 'default', background: dirty.length && dateOk ? '#4f46e5' : '#e5e7eb', color: dirty.length && dateOk ? '#fff' : '#9ca3af' }}>
               💾 บันทึก ({dirty.length} ช่อง)
             </button>
             {dirty.length > 0 && (

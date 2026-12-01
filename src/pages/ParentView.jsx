@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect, useCallback } from 'react';
 import { useApp } from '../context/AppContext';
 import { ui } from '../ui/ui';
-import { withAutoDev, withNutritionDev } from '../utils/autoDevelopment';
+import { withAutoDev, withNutritionDev, withYearScores } from '../utils/autoDevelopment';
 import { buildDevDomains } from '../utils/buildDevDomains';
 import DomainSummarySection from '../components/admin/report/DomainSummarySection';
 
@@ -33,7 +33,7 @@ export default function ParentView() {
   // ผลประเมินพัฒนาการ 4 ด้านของบุตรหลาน (คำนวณแบบเดียวกับสมุดรายงานของครู รวมคะแนนที่ระบบเติมจากเช็คชื่อ/โภชนาการ)
   const devDomains = useMemo(() => {
     if (!student) return [];
-    const st = withNutritionDev(withAutoDev(student, autoDevLedger), nutritionRecords, academicYear);
+    const st = withNutritionDev(withAutoDev(withYearScores(student, academicYear), autoDevLedger, academicYear), nutritionRecords, academicYear);
     return buildDevDomains(st, activities, indicators);
   }, [student, autoDevLedger, nutritionRecords, academicYear, activities, indicators]);
   const hasDevScores = devDomains.some(d => d.standards.some(st => st.indicators.some(i => i.indScores?.term1 != null || i.indScores?.term2 != null)));

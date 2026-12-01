@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { todayISO, compareStudents } from '../../utils/helpers';
 import { pushClassAssessments } from '../../lib/firebaseSync';
+import { withAutoDev } from '../../utils/autoDevelopment';
 import { LEVEL_META, SCORES, SOURCE_ACTIVITY_MAP } from '../../data/evaluationConstants';
 import StepBadge from './evaluation/StepBadge';
 import PillGroup from './evaluation/PillGroup';
@@ -18,6 +19,7 @@ export default function EvaluationTab() {
     role, user, addActivityLog, aiApiKey, classMap: CLASS_MAP, allClassNames,
     toothBrushRecords, lunchRecords, milkRecords,
     dailyRecords,
+    autoDevLedger, academicYear,
     nutritionRecords,
     pickupRecords,
     healthCheckRecords,
@@ -51,6 +53,8 @@ export default function EvaluationTab() {
   const [assessDate, setAssessDate] = useState(todayISO());
   const [results,    setResults]    = useState({});   // { studentId: score (1|2|3|0) }
   const [saved,      setSaved]      = useState(false);
+  // ช่องที่ "ระบบคิด" ให้ค่าตั้งต้น (ครูยังไม่แตะ): { studentId: คะแนนทศนิยมที่ระบบคิด } — ไม่ถูกบันทึกเป็นคะแนนครู จนกว่าครูจะกดเลือก
+  const [autoSeeded, setAutoSeeded] = useState({});
 
   // filtered indicators + activities
   const allTopicIndicators = useMemo(
@@ -114,23 +118,43 @@ export default function EvaluationTab() {
     );
   }, [dailyRecords, assessDate]);
 
+  // คะแนนที่ระบบคิดจากเช็คชื่อ (สัดส่วนเข้าร่วม × 3) ของกิจกรรมที่เลือก ในภาคของครั้งที่ประเมินนี้ (ครั้ง 1–2 = ภาค 1, 3–4 = ภาค 2)
+  const autoTerm = round <= 2 ? 1 : 2;
+  const autoOf = useMemo(() => {
+    const m = {};
+    if (!selActivity || !selIndicator || !autoDevLedger) return m;
+    classStudents.forEach(s => {
+      const v = withAutoDev(s, autoDevLedger, academicYear).assessments?.indicators?.[selIndicator]?.[selActivity]?.[`autoT${autoTerm}`];
+      if (v > 0) m[s.id] = v;
+    });
+    return m;
+  }, [classStudents, selActivity, selIndicator, autoDevLedger, academicYear, autoTerm]);
+
   // load existing scores — แยกตามครั้งที่ประเมิน
   useEffect(() => {
     const init = {};
+    const seeded = {};
     if (selActivity && selIndicator && selClass) {
       const dayData = dailyRecords[assessDate] ?? {};
       classStudents.forEach(s => {
         const attendance = dayData[String(s.id)]?.attendance;
         const isAbsent   = ['ขาด', 'ลา', 'ป่วย'].includes(attendance);
         const actData    = s.assessments?.indicators?.[selIndicator]?.[selActivity];
-        // ขาด/ลา/ป่วย → default 0 (ไม่ประเมิน), มา → default 3 (ดีมาก)
-        init[s.id] = actData?.[`r${round}`] ?? (isAbsent ? 0 : 3);
+        // ครูเคยบันทึกแล้ว → ใช้ค่านั้น / ขาด/ลา/ป่วย → 0 (ไม่ประเมิน)
+        // กิจกรรมที่ระบบคิดสัดส่วนได้ → ตั้งต้นด้วยค่าที่ระบบคิด (ปัดเป็น 1–3) แต่ยังไม่บันทึกเป็นคะแนนครู / อื่น ๆ ที่มา → 3 (ดีมาก)
+        const auto = autoOf[s.id];
+        const exist = actData?.[`r${round}`];
+        if (exist != null) init[s.id] = exist;
+        else if (isAbsent) init[s.id] = 0;
+        else if (auto > 0) { init[s.id] = Math.min(3, Math.max(1, Math.round(auto))); seeded[s.id] = auto; }
+        else init[s.id] = 3;
       });
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setSaved(false);
     }
     setResults(init);
-  }, [selActivity, selIndicator, selClass, round, classStudents, assessDate, dailyRecords]); // eslint-disable-line react-hooks/exhaustive-deps
+    setAutoSeeded(seeded);
+  }, [selActivity, selIndicator, selClass, round, classStudents, assessDate, dailyRecords, autoOf]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // reset chain when parent changes
   const handleTopicChange = id => { setTopic(id); setIndicator(null); setActivity(null); setSystemTab('qa'); };
@@ -139,7 +163,10 @@ export default function EvaluationTab() {
 
   // set score for one student
   const setScore = (studentId, score) => {
-    setResults(prev => ({ ...prev, [studentId]: score === prev[studentId] ? 0 : score }));
+    // ช่องที่ระบบตั้งต้นให้: กดเลือก = ครูยืนยัน/เปลี่ยนคะแนน (กดค่าเดิมไม่ล้างเป็น 0) แล้วถือเป็นคะแนนครู
+    const seeded = autoSeeded[studentId] != null;
+    setResults(prev => ({ ...prev, [studentId]: (!seeded && score === prev[studentId]) ? 0 : score }));
+    if (seeded) setAutoSeeded(prev => { const n = { ...prev }; delete n[studentId]; return n; });
     setSaved(false);
   };
 
@@ -150,6 +177,7 @@ export default function EvaluationTab() {
     const updated = students.map(s => {
       const score = results[s.id] ?? 0;
       if (!classStudents.find(cs => cs.id === s.id)) return s;
+      if (autoSeeded[s.id] != null) return s;   // ครูยังไม่แตะ → ไม่เขียนทับ ใช้ค่าที่ระบบคิดต่อไป
       const prevIndicators = s.assessments?.indicators ?? {};
       const prevIndGroup   = prevIndicators[selIndicator] ?? {};
       const prevActData    = prevIndGroup[selActivity] ?? {};
@@ -196,7 +224,7 @@ export default function EvaluationTab() {
     }
 
     // ── บันทึก Activity Log ──────────────────────────────────
-    const scored = classStudents.filter(s => (results[s.id] ?? 0) > 0);
+    const scored = classStudents.filter(s => (results[s.id] ?? 0) > 0 && autoSeeded[s.id] == null);
     const s1 = scored.filter(s => results[s.id] === 1).length;
     const s2 = scored.filter(s => results[s.id] === 2).length;
     const s3 = scored.filter(s => results[s.id] === 3).length;
@@ -283,7 +311,7 @@ export default function EvaluationTab() {
   };
 
   // summary
-  const doneCount    = classStudents.filter(s => (results[s.id] ?? 0) > 0).length;
+  const doneCount    = classStudents.filter(s => (results[s.id] ?? 0) > 0 && autoSeeded[s.id] == null).length;
   const total        = classStudents.length;
   const progress     = total ? Math.round(doneCount / total * 100) : 0;
 
@@ -670,6 +698,12 @@ export default function EvaluationTab() {
                               );
                             })}
                           </div>
+                          {autoSeeded[s.id] != null && (
+                            <span title="ค่าที่ระบบคิดจากสัดส่วนการเข้าร่วม (เข้าร่วม ÷ ครั้งที่จัด × 3) ยังไม่ถูกบันทึกเป็นคะแนนครูจนกว่าจะกดเลือกระดับ"
+                              style={{ fontSize: '.65rem', color: '#6b7280', background: '#f3f4f6', borderRadius: '4px', padding: '0 .35rem', fontWeight: 600 }}>
+                              ระบบคิด {autoSeeded[s.id].toFixed(2)} · ยังไม่บันทึก
+                            </span>
+                          )}
                         </div>
                       </td>
                       <td style={{ textAlign: 'center' }}>
@@ -736,7 +770,7 @@ export default function EvaluationTab() {
             <button {...ui('btn', { color: 'var(--danger)' })} onClick={() => {
               const reset = {};
               classStudents.forEach(s => { reset[s.id] = 0; });
-              setResults(reset); setSaved(false);
+              setResults(reset); setAutoSeeded({}); setSaved(false);
             }}>
               🔄 รีเซ็ต
             </button>

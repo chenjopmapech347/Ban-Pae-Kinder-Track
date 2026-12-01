@@ -1,12 +1,16 @@
 import { useState, useMemo, useEffect, useCallback } from 'react';
 import { useApp } from '../context/AppContext';
 import { ui } from '../ui/ui';
+import { withAutoDev, withNutritionDev } from '../utils/autoDevelopment';
+import { buildDevDomains } from '../utils/buildDevDomains';
+import DomainSummarySection from '../components/admin/report/DomainSummarySection';
 
 export default function ParentView() {
   const { user, students, setSelectedStudent,
     teachers, announcements,
     dailyRecords, syncPullFromFirebase, isFirebaseConfigured,
     academicYear, parentCommentRecords, setParentCommentRecords, parentCommentDeadlines,
+    activities, indicators, autoDevLedger, nutritionRecords,
   } = useApp();
 
   const [refreshing, setRefreshing] = useState(false);
@@ -25,6 +29,14 @@ export default function ParentView() {
 
   const student = students.find(s => s.id === user?.studentId);
   const classTeacher = teachers?.find(t => t.className === student?.className);
+
+  // ผลประเมินพัฒนาการ 4 ด้านของบุตรหลาน (คำนวณแบบเดียวกับสมุดรายงานของครู รวมคะแนนที่ระบบเติมจากเช็คชื่อ/โภชนาการ)
+  const devDomains = useMemo(() => {
+    if (!student) return [];
+    const st = withNutritionDev(withAutoDev(student, autoDevLedger), nutritionRecords, academicYear);
+    return buildDevDomains(st, activities, indicators);
+  }, [student, autoDevLedger, nutritionRecords, academicYear, activities, indicators]);
+  const hasDevScores = devDomains.some(d => d.standards.some(st => st.indicators.some(i => i.indScores?.term1 != null || i.indScores?.term2 != null)));
 
   // ประกาศที่ผู้ปกครองเห็น: ทุกคน + ห้องบุตรหลาน
   const parentAnnouncements = (announcements ?? [])
@@ -170,6 +182,14 @@ export default function ParentView() {
         </div>
       )}
 
+
+      {/* ผลการประเมินพัฒนาการ 4 ด้าน */}
+      <div {...ui('glass-card mb-6')}>
+        <h3 {...ui('mb-3')}>📊 ผลการประเมินพัฒนาการทั้ง 4 ด้าน (ปีการศึกษา {academicYear})</h3>
+        {hasDevScores
+          ? <DomainSummarySection devDomains={devDomains} academicYear={academicYear} />
+          : <div style={{ fontSize: '.85rem', color: '#6b7280' }}>ยังไม่มีผลการประเมิน — ครูจะบันทึกผลเมื่อสิ้นสุดภาคเรียน</div>}
+      </div>
 
       {/* ความคิดเห็นของผู้ปกครอง */}
       <div {...ui('glass-card mb-6')}>

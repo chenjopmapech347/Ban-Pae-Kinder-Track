@@ -7,6 +7,7 @@ import { db } from '../../lib/firebase';
 import { collection, doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { useApp } from '../../context/AppContext';
 import { ui } from '../../ui/ui';
+import Modal, { ModalCancelBtn, ModalConfirmBtn } from '../Modal';
 
 /* ── Static constants ─────────────────────────────────────────── */
 const DAYS = ['จันทร์','อังคาร','พุธ','พฤหัสบดี','ศุกร์'];
@@ -248,192 +249,151 @@ function RoomEditModal({ room, onClose, onSave, assignedInner, assignedOuter, ge
                 fontFamily:'inherit', fontSize:'.85rem', outline:'none' };
 
   return (
-    <div
-      onClick={e => { if (e.target === e.currentTarget) onClose(); }}
-      style={{
-        position:'fixed', inset:0, background:'rgba(15,23,42,0.55)',
-        display:'flex', alignItems:'center', justifyContent:'center',
-        zIndex:9999, padding:'16px',
-      }}
+    <Modal
+      isOpen
+      onClose={onClose}
+      title={`✏️ แก้ไขตาราง ${room.name}`}
+      subtitle={availableOptions.length > 0
+        ? `กิจกรรมที่กำหนด: 🏡 ในห้อง ${assignedInner.length} · 🌿 นอกห้อง ${assignedOuter.length}`
+        : '⚠️ ยังไม่มีกิจกรรมที่กำหนด — ตั้งค่าใน "กำหนดกิจกรรม" ก่อน'}
+      size="md"
+      footer={(
+        <>
+          <ModalCancelBtn onClick={onClose} />
+          <ModalConfirmBtn onClick={doSave} loading={saving} label="💾 บันทึก" color="#1565C0" />
+        </>
+      )}
     >
-      <div style={{
-        background:'white', borderRadius:'16px', width:'100%',
-        maxWidth:'560px', maxHeight:'90vh', display:'flex', flexDirection:'column',
-        boxShadow:'0 24px 60px rgba(0,0,0,0.28)',
-      }}>
+      {allSchedule.length > 0 && (
+        <button
+          onClick={autoFill}
+          style={{
+            marginBottom:'12px', padding:'4px 12px', borderRadius:'8px',
+            border:'1.5px solid #1565C0', background:'#E3F2FD',
+            color:'#1565C0', fontWeight:700, fontSize:'.76em',
+            cursor:'pointer', fontFamily:'inherit',
+          }}
+        >
+          📅 เติมตารางจากการกำหนด ({allSchedule.length} กิจกรรม)
+        </button>
+      )}
 
-        {/* ── Modal header ── */}
-        <div style={{ padding:'16px 20px', borderBottom:'1px solid #e5e7eb',
-                      display:'flex', justifyContent:'space-between', alignItems:'center', flexShrink:0 }}>
-          <div>
-            <div style={{ fontWeight:700, fontSize:'1em', color:'#1a237e' }}>✏️ แก้ไขตาราง {room.name}</div>
-            <div style={{ fontSize:'.76em', color:'#9ca3af', marginTop:'2px' }}>
-              {availableOptions.length > 0
-                ? `กิจกรรมที่กำหนด: 🏡 ในห้อง ${assignedInner.length} · 🌿 นอกห้อง ${assignedOuter.length}`
-                : '⚠️ ยังไม่มีกิจกรรมที่กำหนด — ตั้งค่าใน "กำหนดกิจกรรม" ก่อน'
-              }
-            </div>
-            {allSchedule.length > 0 && (
-              <button
-                onClick={autoFill}
-                style={{
-                  marginTop:'6px', padding:'4px 12px', borderRadius:'8px',
-                  border:'1.5px solid #1565C0', background:'#E3F2FD',
-                  color:'#1565C0', fontWeight:700, fontSize:'.76em',
-                  cursor:'pointer', fontFamily:'inherit',
-                }}
-              >
-                📅 เติมตารางจากการกำหนด ({allSchedule.length} กิจกรรม)
-              </button>
-            )}
-          </div>
-          <button
-            onClick={onClose}
-            style={{ background:'none', border:'none', cursor:'pointer', fontSize:'1.2em',
-                     color:'#9ca3af', lineHeight:1, padding:'4px 8px', borderRadius:'6px' }}
-            onMouseEnter={e => e.currentTarget.style.color='#ef4444'}
-            onMouseLeave={e => e.currentTarget.style.color='#9ca3af'}
-          >✕</button>
-        </div>
-
-        {/* ── Day tabs ── */}
-        <div style={{ display:'flex', borderBottom:'2px solid #e5e7eb', flexShrink:0 }}>
-          {DAYS.map(d => {
-            const cnt = (editDays[d] ?? []).length;
-            const active = activeDay === d;
-            return (
-              <button key={d} onClick={() => setActiveDay(d)} style={{
-                flex:1, padding:'10px 4px 9px', border:'none', cursor:'pointer',
-                borderBottom: active ? `3px solid ${DAY_CLR[d]}` : '3px solid transparent',
-                background: active ? `${DAY_CLR[d]}10` : 'white',
-                color: active ? DAY_CLR[d] : '#546e7a',
-                fontWeight: active ? 700 : 500,
-                fontSize:'.8em', transition:'all .15s',
-                display:'flex', flexDirection:'column', alignItems:'center', gap:'2px',
-              }}>
-                <span>{d}</span>
-                <span style={{
-                  fontSize:'.72em', fontWeight:700,
-                  color: cnt > 0 ? (active ? DAY_CLR[d] : '#9ca3af') : '#d1d5db',
-                }}>{cnt} กิจกรรม</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* ── Activity list ── */}
-        <div style={{ flex:1, overflowY:'auto', padding:'16px 20px' }}>
-          {dayActs.length === 0 ? (
-            <div style={{ textAlign:'center', color:'#d1d5db', padding:'24px 0',
-                          fontStyle:'italic', fontSize:'.88em' }}>
-              ไม่มีกิจกรรมในวัน{activeDay}
-            </div>
-          ) : (
-            <div style={{ display:'flex', flexDirection:'column', gap:'7px', marginBottom:'16px' }}>
-              {dayActs.map(({type, time, label}, idx) => {
-                const s = getColor(type);
-                return (
-                  <div key={idx} style={{
-                    display:'flex', alignItems:'center', gap:'10px',
-                    padding:'9px 12px', borderRadius:'10px',
-                    background:s.bg, border:`1.5px solid ${s.border}`,
-                  }}>
-                    <span style={{ fontSize:'.74em', color:s.color, opacity:.7, width:'38px', flexShrink:0 }}>{time}</span>
-                    <span style={{ color:s.color, fontWeight:600, fontSize:'.88em', flex:1 }}>
-                      {getLabel(type) || label}
-                    </span>
-                    <button
-                      onClick={() => removeAct(idx)}
-                      style={{ background:'none', border:'none', cursor:'pointer',
-                               color:'#d1d5db', fontSize:'1em', lineHeight:1,
-                               padding:'2px 6px', borderRadius:'6px', transition:'color .15s' }}
-                      onMouseEnter={e => e.currentTarget.style.color='#ef4444'}
-                      onMouseLeave={e => e.currentTarget.style.color='#d1d5db'}
-                    >✕</button>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
-          {/* ── Add activity ── */}
-          <div style={{ padding:'12px 14px', background:'#f8fafc',
-                        borderRadius:'10px', border:'1.5px dashed #d1d5db' }}>
-            <div style={{ fontSize:'.78em', fontWeight:700, color:'#6b7280', marginBottom:'10px' }}>
-              ➕ เพิ่มกิจกรรมในวัน{activeDay}
-            </div>
-
-            {availableOptions.length === 0 ? (
-              <div style={{ fontSize:'.83em', color:'#9ca3af', fontStyle:'italic', lineHeight:1.6 }}>
-                ยังไม่มีกิจกรรมที่กำหนดสำหรับห้องนี้<br />
-                กรุณาเพิ่มกิจกรรมและกำหนดให้ห้องเรียน<br />
-                ใน <strong>กำหนดกิจกรรมภายใน/นอกห้องเรียน</strong> ก่อน
-              </div>
-            ) : (
-              <div style={{ display:'flex', gap:'8px', alignItems:'center', flexWrap:'wrap' }}>
-                <select
-                  value={newType}
-                  onChange={e => setNewType(e.target.value)}
-                  style={{ ...INP, flex:'1 1 180px', cursor:'pointer' }}
-                >
-                  {assignedInner.length > 0 && (
-                    <optgroup label="🏡 กิจกรรมภายในห้องเรียน">
-                      {assignedInner.map(def => (
-                        <option key={def.key} value={def.key}>{def.label}</option>
-                      ))}
-                    </optgroup>
-                  )}
-                  {assignedOuter.length > 0 && (
-                    <optgroup label="🌿 กิจกรรมภายนอกห้องเรียน">
-                      {assignedOuter.map(def => (
-                        <option key={def.key} value={def.key}>{def.label}</option>
-                      ))}
-                    </optgroup>
-                  )}
-                </select>
-                <input
-                  type="text"
-                  value={newTime}
-                  onChange={e => setNewTime(e.target.value)}
-                  onKeyDown={e => e.key === 'Enter' && addAct()}
-                  placeholder="เวลา เช่น 08.30"
-                  style={{ ...INP, width:'130px', flexShrink:0 }}
-                />
-                <button
-                  onClick={addAct}
-                  disabled={!newType || !newTime.trim()}
-                  style={{
-                    padding:'7px 16px', borderRadius:'8px', border:'none', cursor:'pointer',
-                    background: (newType && newTime.trim()) ? '#1565C0' : '#e5e7eb',
-                    color: (newType && newTime.trim()) ? 'white' : '#9ca3af',
-                    fontWeight:600, fontSize:'.85em', transition:'all .15s',
-                  }}
-                >เพิ่ม</button>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* ── Footer ── */}
-        <div style={{ padding:'12px 20px', borderTop:'1px solid #e5e7eb',
-                      display:'flex', justifyContent:'flex-end', gap:'10px', flexShrink:0 }}>
-          <button
-            onClick={onClose}
-            style={{ padding:'8px 18px', borderRadius:'8px', border:'1px solid #d1d5db',
-                     background:'white', cursor:'pointer', fontWeight:600, fontSize:'.88em', color:'#374151' }}
-          >ยกเลิก</button>
-          <button
-            onClick={doSave}
-            disabled={saving}
-            style={{
-              padding:'8px 22px', borderRadius:'8px', border:'none', cursor:'pointer',
-              background: saving ? '#93c5fd' : '#1565C0',
-              color:'white', fontWeight:700, fontSize:'.88em',
-            }}
-          >{saving ? 'กำลังบันทึก…' : '💾 บันทึก'}</button>
-        </div>
-      </div>
+    {/* ── Day tabs ── */}
+    <div style={{ display:'flex', borderBottom:'2px solid #e5e7eb', flexShrink:0 }}>
+      {DAYS.map(d => {
+        const cnt = (editDays[d] ?? []).length;
+        const active = activeDay === d;
+        return (
+          <button key={d} onClick={() => setActiveDay(d)} style={{
+            flex:1, padding:'10px 4px 9px', border:'none', cursor:'pointer',
+            borderBottom: active ? `3px solid ${DAY_CLR[d]}` : '3px solid transparent',
+            background: active ? `${DAY_CLR[d]}10` : 'white',
+            color: active ? DAY_CLR[d] : '#546e7a',
+            fontWeight: active ? 700 : 500,
+            fontSize:'.8em', transition:'all .15s',
+            display:'flex', flexDirection:'column', alignItems:'center', gap:'2px',
+          }}>
+            <span>{d}</span>
+            <span style={{
+              fontSize:'.72em', fontWeight:700,
+              color: cnt > 0 ? (active ? DAY_CLR[d] : '#9ca3af') : '#d1d5db',
+            }}>{cnt} กิจกรรม</span>
+          </button>
+        );
+      })}
     </div>
+      <div style={{ paddingTop:'14px' }}>
+    {dayActs.length === 0 ? (
+      <div style={{ textAlign:'center', color:'#d1d5db', padding:'24px 0',
+                    fontStyle:'italic', fontSize:'.88em' }}>
+        ไม่มีกิจกรรมในวัน{activeDay}
+      </div>
+    ) : (
+      <div style={{ display:'flex', flexDirection:'column', gap:'7px', marginBottom:'16px' }}>
+        {dayActs.map(({type, time, label}, idx) => {
+          const s = getColor(type);
+          return (
+            <div key={idx} style={{
+              display:'flex', alignItems:'center', gap:'10px',
+              padding:'9px 12px', borderRadius:'10px',
+              background:s.bg, border:`1.5px solid ${s.border}`,
+            }}>
+              <span style={{ fontSize:'.74em', color:s.color, opacity:.7, width:'38px', flexShrink:0 }}>{time}</span>
+              <span style={{ color:s.color, fontWeight:600, fontSize:'.88em', flex:1 }}>
+                {getLabel(type) || label}
+              </span>
+              <button
+                onClick={() => removeAct(idx)}
+                style={{ background:'none', border:'none', cursor:'pointer',
+                         color:'#d1d5db', fontSize:'1em', lineHeight:1,
+                         padding:'2px 6px', borderRadius:'6px', transition:'color .15s' }}
+                onMouseEnter={e => e.currentTarget.style.color='#ef4444'}
+                onMouseLeave={e => e.currentTarget.style.color='#d1d5db'}
+              >✕</button>
+            </div>
+          );
+        })}
+      </div>
+    )}
+
+    {/* ── Add activity ── */}
+    <div style={{ padding:'12px 14px', background:'#f8fafc',
+                  borderRadius:'10px', border:'1.5px dashed #d1d5db' }}>
+      <div style={{ fontSize:'.78em', fontWeight:700, color:'#6b7280', marginBottom:'10px' }}>
+        ➕ เพิ่มกิจกรรมในวัน{activeDay}
+      </div>
+
+      {availableOptions.length === 0 ? (
+        <div style={{ fontSize:'.83em', color:'#9ca3af', fontStyle:'italic', lineHeight:1.6 }}>
+          ยังไม่มีกิจกรรมที่กำหนดสำหรับห้องนี้<br />
+          กรุณาเพิ่มกิจกรรมและกำหนดให้ห้องเรียน<br />
+          ใน <strong>กำหนดกิจกรรมภายใน/นอกห้องเรียน</strong> ก่อน
+        </div>
+      ) : (
+        <div style={{ display:'flex', gap:'8px', alignItems:'center', flexWrap:'wrap' }}>
+          <select
+            value={newType}
+            onChange={e => setNewType(e.target.value)}
+            style={{ ...INP, flex:'1 1 180px', cursor:'pointer' }}
+          >
+            {assignedInner.length > 0 && (
+              <optgroup label="🏡 กิจกรรมภายในห้องเรียน">
+                {assignedInner.map(def => (
+                  <option key={def.key} value={def.key}>{def.label}</option>
+                ))}
+              </optgroup>
+            )}
+            {assignedOuter.length > 0 && (
+              <optgroup label="🌿 กิจกรรมภายนอกห้องเรียน">
+                {assignedOuter.map(def => (
+                  <option key={def.key} value={def.key}>{def.label}</option>
+                ))}
+              </optgroup>
+            )}
+          </select>
+          <input
+            type="text"
+            value={newTime}
+            onChange={e => setNewTime(e.target.value)}
+            onKeyDown={e => e.key === 'Enter' && addAct()}
+            placeholder="เวลา เช่น 08.30"
+            style={{ ...INP, width:'130px', flexShrink:0 }}
+          />
+          <button
+            onClick={addAct}
+            disabled={!newType || !newTime.trim()}
+            style={{
+              padding:'7px 16px', borderRadius:'8px', border:'none', cursor:'pointer',
+              background: (newType && newTime.trim()) ? '#1565C0' : '#e5e7eb',
+              color: (newType && newTime.trim()) ? 'white' : '#9ca3af',
+              fontWeight:600, fontSize:'.85em', transition:'all .15s',
+            }}
+          >เพิ่ม</button>
+        </div>
+      )}
+    </div>
+      </div>
+    </Modal>
   );
 }
 

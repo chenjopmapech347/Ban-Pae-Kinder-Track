@@ -54,17 +54,23 @@ function actSources() {
   return idx;
 }
 
-/** ภาค → ชุดแหล่งข้อมูลที่นักเรียนคนนี้ "มาเรียนและระบบเติมให้" อย่างน้อย 1 วัน */
-export function studentAutoSources(studentId, className, ledger) {
+/**
+ * ภาค → ชุดแหล่งข้อมูลที่นักเรียนคนนี้ "มาเรียนและระบบเติมให้" อย่างน้อย 1 วัน
+ * รวม ledger ของ "ทุกห้อง" ที่เด็กเคยถูกเช็คชื่อ (ledger เก็บแยกตามห้อง ณ วันนั้น) —
+ * เด็กที่ย้าย/แยกห้องกลางปีจึงยังได้ข้อมูลของห้องเดิม (ไม่งั้นข้อมูลภาคก่อนย้ายจะหาย)
+ * พารามิเตอร์ className คงไว้เพื่อความเข้ากันได้ ไม่ได้ใช้กรองแล้ว
+ */
+export function studentAutoSources(studentId, _className, ledger) {
   const out = { 1: new Set(), 2: new Set() };
-  const days = ledger?.[className];
-  if (!days) return out;
+  if (!ledger) return out;
   const sid = String(studentId);
-  Object.entries(days).forEach(([date, d]) => {
-    if (!d?.p?.some(x => String(x) === sid)) return;
-    const t = termOfISO(date);
-    const skip = d.e?.[sid];
-    (d.s ?? []).forEach(src => { if (!skip?.includes(src)) out[t].add(src); });
+  Object.values(ledger).forEach(days => {
+    Object.entries(days ?? {}).forEach(([date, d]) => {
+      if (!d?.p?.some(x => String(x) === sid)) return;
+      const t = termOfISO(date);
+      const skip = d.e?.[sid];
+      (d.s ?? []).forEach(src => { if (!skip?.includes(src)) out[t].add(src); });
+    });
   });
   return out;
 }
@@ -74,7 +80,7 @@ export function studentAutoSources(studentId, className, ledger) {
  * (ไม่แก้ r1–r4) — reportHelpers.termScoresOf ใช้ฟิลด์นี้เมื่อครูยังไม่มีคะแนนของภาคนั้น
  */
 export function withAutoDev(student, ledger) {
-  if (!student || !ledger?.[student.className]) return student;
+  if (!student || !ledger) return student;
   const srcs = studentAutoSources(student.id, student.className, ledger);
   if (!srcs[1].size && !srcs[2].size) return student;
   const prev = student.assessments?.indicators ?? {};

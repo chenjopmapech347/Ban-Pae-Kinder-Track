@@ -346,7 +346,7 @@ function StepAiRecommend({ domain, ind, scores, activities, student, onDone, aiA
 }
 
 // ── Main Wizard Modal ────────────────────────────────────────────────────────
-export default function AssessmentWizard({ student, onSave, onCancel }) {
+export default function AssessmentWizard({ student, onSave }) {
   const { aiApiKey } = useApp();
   const [step, setStep]       = useState('domain');
   const [domain, setDomain]   = useState(null);
@@ -377,112 +377,81 @@ export default function AssessmentWizard({ student, onSave, onCancel }) {
     setStep('ai');
   };
 
+  // หน้าต่างครอบ (Modal กลาง) อยู่ที่ StudentsTab แล้ว — ที่นี่เป็นเนื้อหา wizard อย่างเดียว
   return (
-    <div style={{
-      position: 'fixed', inset: 0, background: 'rgba(0,0,0,.55)',
-      display: 'flex', alignItems: 'center', justifyContent: 'center',
-      zIndex: 1000, padding: '1rem',
-    }}>
-      <div {...ui('animate-pop', {
-        background: 'white', borderRadius: '20px', width: '100%', maxWidth: '600px',
-        maxHeight: '90vh', overflow: 'hidden', display: 'flex', flexDirection: 'column',
-        boxShadow: '0 25px 60px rgba(0,0,0,.25)',
-      })}>
-        {/* Modal Header */}
-        <div style={{
-          padding: '1.25rem 1.5rem', borderBottom: '1px solid #f3f4f6',
-          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-          background: 'linear-gradient(135deg, #7c3aed08, #ec489908)',
-        }}>
-          <div>
-            <div style={{ fontWeight: 800, fontSize: '1.05rem', color: '#1f2937' }}>
-              ✏️ ประเมินพัฒนาการ
-            </div>
-            <div style={{ fontSize: '.83rem', color: '#6b7280', marginTop: '.1rem' }}>
-              {student.name} · ประเมินแล้ว {totalScored} กิจกรรม
-            </div>
-          </div>
-          {/* Breadcrumb */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '.4rem', fontSize: '.75rem' }}>
-            <span style={{
-              padding: '.2rem .5rem', borderRadius: '6px', fontWeight: 700,
-              background: step === 'domain' ? '#7c3aed' : '#e5e7eb',
-              color: step === 'domain' ? 'white' : '#9ca3af',
-            }}>1. ด้าน</span>
-            <span style={{ color: '#d1d5db' }}>›</span>
-            <span style={{
-              padding: '.2rem .5rem', borderRadius: '6px', fontWeight: 700,
-              background: step === 'indicator' ? '#7c3aed' : '#e5e7eb',
-              color: step === 'indicator' ? 'white' : '#9ca3af',
-            }}>2. ตัวบ่งชี้</span>
-            <span style={{ color: '#d1d5db' }}>›</span>
-            <span style={{
-              padding: '.2rem .5rem', borderRadius: '6px', fontWeight: 700,
-              background: step === 'activities' ? '#7c3aed' : '#e5e7eb',
-              color: step === 'activities' ? 'white' : '#9ca3af',
-            }}>3. กิจกรรม</span>
-            {aiApiKey && (
-              <>
-                <span style={{ color: '#d1d5db' }}>›</span>
-                <span style={{
-                  padding: '.2rem .5rem', borderRadius: '6px', fontWeight: 700,
-                  background: step === 'ai' ? '#7c3aed' : '#e5e7eb',
-                  color: step === 'ai' ? 'white' : '#9ca3af',
-                }}>4. AI</span>
-              </>
-            )}
-            <button type="button" onClick={onCancel}
-              style={{
-                marginLeft: '.5rem', background: '#fee2e2', color: '#dc2626',
-                border: 'none', borderRadius: '8px', padding: '.3rem .6rem',
-                cursor: 'pointer', fontFamily: 'inherit', fontWeight: 700, fontSize: '.8rem',
-              }}>✕ ปิด</button>
-          </div>
-        </div>
-
-        {/* Modal Body */}
-        <div style={{ padding: '1.5rem', overflowY: 'auto', flex: 1 }}>
-          {step === 'domain' && (
-            <StepDomain
-              onSelect={d => { setDomain(d); setStep('indicator'); }}
-            />
-          )}
-          {step === 'indicator' && domain && (
-            <StepIndicator
-              domain={domain}
-              onSelect={({ domain: d, std: s, ind: i }) => {
-                setDomain(d); setStd(s); setInd(i);
-                setStep('activities');
-              }}
-              onBack={() => setStep('domain')}
-            />
-          )}
-          {step === 'activities' && domain && std && ind && (
-            <StepActivities
-              domain={domain}
-              std={std}
-              ind={ind}
-              student={student}
-              onSave={handleSaveActivities}
-              onBack={() => setStep('indicator')}
-            />
-          )}
-          {step === 'ai' && lastSave && (
-            <StepAiRecommend
-              domain={lastSave.domain}
-              ind={lastSave.ind}
-              scores={lastSave.scores}
-              activities={lastSave.activities}
-              student={student}
-              aiApiKey={aiApiKey}
-              onDone={() => {
-                setStep('domain');
-                setDomain(null); setStd(null); setInd(null); setLastSave(null);
-              }}
-            />
-          )}
-        </div>
+    <div>
+      <div style={{ fontSize: '.83rem', color: '#6b7280', marginBottom: '.75rem' }}>
+        {student.name} · ประเมินแล้ว {totalScored} กิจกรรม
       </div>
+        {/* Breadcrumb */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '.4rem', fontSize: '.75rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
+          <span style={{
+            padding: '.2rem .5rem', borderRadius: '6px', fontWeight: 700,
+            background: step === 'domain' ? '#7c3aed' : '#e5e7eb',
+            color: step === 'domain' ? 'white' : '#9ca3af',
+          }}>1. ด้าน</span>
+          <span style={{ color: '#d1d5db' }}>›</span>
+          <span style={{
+            padding: '.2rem .5rem', borderRadius: '6px', fontWeight: 700,
+            background: step === 'indicator' ? '#7c3aed' : '#e5e7eb',
+            color: step === 'indicator' ? 'white' : '#9ca3af',
+          }}>2. ตัวบ่งชี้</span>
+          <span style={{ color: '#d1d5db' }}>›</span>
+          <span style={{
+            padding: '.2rem .5rem', borderRadius: '6px', fontWeight: 700,
+            background: step === 'activities' ? '#7c3aed' : '#e5e7eb',
+            color: step === 'activities' ? 'white' : '#9ca3af',
+          }}>3. กิจกรรม</span>
+          {aiApiKey && (
+            <>
+              <span style={{ color: '#d1d5db' }}>›</span>
+              <span style={{
+                padding: '.2rem .5rem', borderRadius: '6px', fontWeight: 700,
+                background: step === 'ai' ? '#7c3aed' : '#e5e7eb',
+                color: step === 'ai' ? 'white' : '#9ca3af',
+              }}>4. AI</span>
+            </>
+          )}
+          </div>
+        {step === 'domain' && (
+          <StepDomain
+            onSelect={d => { setDomain(d); setStep('indicator'); }}
+          />
+        )}
+        {step === 'indicator' && domain && (
+          <StepIndicator
+            domain={domain}
+            onSelect={({ domain: d, std: s, ind: i }) => {
+              setDomain(d); setStd(s); setInd(i);
+              setStep('activities');
+            }}
+            onBack={() => setStep('domain')}
+          />
+        )}
+        {step === 'activities' && domain && std && ind && (
+          <StepActivities
+            domain={domain}
+            std={std}
+            ind={ind}
+            student={student}
+            onSave={handleSaveActivities}
+            onBack={() => setStep('indicator')}
+          />
+        )}
+        {step === 'ai' && lastSave && (
+          <StepAiRecommend
+            domain={lastSave.domain}
+            ind={lastSave.ind}
+            scores={lastSave.scores}
+            activities={lastSave.activities}
+            student={student}
+            aiApiKey={aiApiKey}
+            onDone={() => {
+              setStep('domain');
+              setDomain(null); setStd(null); setInd(null); setLastSave(null);
+            }}
+          />
+        )}
     </div>
   );
 }

@@ -1,5 +1,4 @@
 import { useState, useMemo, useCallback, useEffect } from 'react';
-import { createPortal } from 'react-dom';
 import { useApp } from '../../context/AppContext';
 import Modal, { ModalCancelBtn, ModalConfirmBtn } from '../Modal';
 import { ui } from '../../ui/ui';
@@ -475,6 +474,9 @@ function ParticipantModal({ event, students, isTeacher, teacherClassFilter, allC
     ? (scopeClasses.includes(teacherClassFilter) ? [teacherClassFilter] : [])
     : scopeClasses;
 
+  // วันที่บันทึกผู้เข้าร่วม: ค่าเริ่มต้น = วันที่ที่บันทึกไว้ครั้งก่อน หรือวันที่ของกิจกรรม — เลือกเองได้
+  const [recordDate, setRecordDate] = useState(event.participantsDate || event.date || '');
+
   // Show class tabs when admin AND multiple classes
   const multiClass = !isTeacher && visibleClasses.length > 1;
   const [activeClass, setActiveClass] = useState(visibleClasses[0] ?? '');
@@ -499,132 +501,148 @@ function ParticipantModal({ event, students, isTeacher, teacherClassFilter, allC
   const toggle         = (id) => setSelected(prev => ({ ...prev, [id]: !prev[id] }));
   const selectVisible  = () => setSelected(prev => { const n = { ...prev }; visibleStudents.forEach(s => { n[s.id] = true;  }); return n; });
   const clearVisible   = () => setSelected(prev => { const n = { ...prev }; visibleStudents.forEach(s => { n[s.id] = false; }); return n; });
+  // ทั้งโรงเรียน (ทุกห้องในขอบเขตกิจกรรม) — ข้ามนักเรียนสถานะ "นอกระบบ" เช่น เด็กทดสอบ
+  const selectAllSchool = () => setSelected(prev => { const n = { ...prev }; scopeStudents.forEach(s => { if ((s.status ?? 'ปกติ') !== 'นอกระบบ') n[s.id] = true; }); return n; });
+  const clearAllSchool  = () => setSelected(prev => { const n = { ...prev }; scopeStudents.forEach(s => { n[s.id] = false; }); return n; });
 
   const handleSave = () => {
-    if (!isInTerm(event?.date)) { alert(OUT_OF_TERM_MSG); return; } // นอกช่วงเปิด–ปิดเรียน
+    if (!recordDate) { alert('กรุณาเลือกวันที่บันทึก'); return; }
+    if (!isInTerm(recordDate)) { alert(OUT_OF_TERM_MSG); return; } // นอกช่วงเปิด–ปิดเรียน
     const participants = {};
     scopeStudents.forEach(s => { participants[s.id] = selected[s.id] === true; });
-    onSave(participants);
+    onSave(participants, recordDate);
   };
 
-  return createPortal(
-    <div style={{
-      position: 'fixed', inset: 0, background: 'rgba(15,23,42,.45)', backdropFilter: 'blur(3px)',
-      display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 450,
-    }} onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div style={{
-        background: 'white', borderRadius: '18px', padding: '1.5rem',
-        width: '480px', maxWidth: '96vw', maxHeight: '90vh',
-        display: 'flex', flexDirection: 'column', boxShadow: '0 24px 60px rgba(0,0,0,.2)',
-      }}>
-
-        {/* Header */}
-        <div style={{ marginBottom: '.9rem' }}>
-          <div style={{ fontWeight: 800, fontSize: '1rem', color: '#1e293b' }}>👥 บันทึกผู้เข้าร่วม</div>
-          <div style={{ fontSize: '.82rem', color: '#6b7280', marginTop: '.2rem' }}>{event.name}</div>
+  return (
+    <Modal
+      isOpen
+      onClose={onClose}
+      title="👥 บันทึกผู้เข้าร่วม"
+      subtitle={event.name}
+      size="md"
+      footer={(
+        <>
+          <ModalCancelBtn onClick={onClose} />
+          <ModalConfirmBtn onClick={handleSave} label={`💾 บันทึก (${totalCount} คน)`} color="#059669" />
+        </>
+      )}
+    >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem', marginBottom: '.75rem', flexWrap: 'wrap' }}>
+          <label htmlFor="participant-record-date" style={{ fontSize: '.78rem', fontWeight: 700, color: '#374151' }}>📅 วันที่บันทึก</label>
+          <input id="participant-record-date" type="date" value={recordDate}
+            onChange={e => setRecordDate(e.target.value)}
+            style={{ padding: '.3rem .5rem', borderRadius: '8px', border: '1.5px solid #e5e7eb', fontFamily: 'inherit', fontSize: '.82rem', color: '#1e293b' }} />
+          {event.date && recordDate !== event.date && (
+            <button type="button" onClick={() => setRecordDate(event.date)} style={{
+              padding: '.25rem .55rem', borderRadius: '8px', border: '1.5px solid #e5e7eb', background: 'white',
+              color: '#6b7280', fontFamily: 'inherit', fontWeight: 700, fontSize: '.72rem', cursor: 'pointer',
+            }}>↩ ใช้วันที่กิจกรรม</button>
+          )}
         </div>
 
-        {/* ── Admin: Class tab strip ─────────────────────── */}
-        {multiClass && (
-          <div style={{
-            display: 'flex', gap: '.3rem', overflowX: 'auto', marginBottom: '.75rem',
-            paddingBottom: '.25rem', scrollbarWidth: 'thin',
-          }}>
-            {visibleClasses.map(cls => {
-              const clsStudents = scopeStudents.filter(s => s.className === cls);
-              const clsCount    = clsStudents.filter(s => selected[s.id]).length;
-              const isActive    = activeClass === cls;
-              return (
-                <button key={cls} type="button" onClick={() => setActiveClass(cls)} style={{
-                  flexShrink: 0, padding: '.3rem .75rem', borderRadius: '9px', fontFamily: 'inherit',
-                  fontWeight: 700, fontSize: '.78rem', cursor: 'pointer', whiteSpace: 'nowrap',
-                  border: `1.5px solid ${isActive ? '#059669' : '#e5e7eb'}`,
-                  background: isActive ? '#f0fdf4' : 'white',
-                  color: isActive ? '#059669' : '#6b7280',
+      {/* ── Admin: Class tab strip ─────────────────────── */}
+      {multiClass && (
+        <div style={{
+          display: 'flex', flexWrap: 'wrap', gap: '.35rem', flexShrink: 0, marginBottom: '.75rem',
+        }}>
+          {visibleClasses.map(cls => {
+            const clsStudents = scopeStudents.filter(s => s.className === cls);
+            const clsCount    = clsStudents.filter(s => selected[s.id]).length;
+            const isActive    = activeClass === cls;
+            return (
+              <button key={cls} type="button" onClick={() => setActiveClass(cls)} style={{
+                flexShrink: 0, padding: '.3rem .75rem', borderRadius: '9px', fontFamily: 'inherit',
+                fontWeight: 700, fontSize: '.78rem', cursor: 'pointer', whiteSpace: 'nowrap',
+                border: `1.5px solid ${isActive ? '#059669' : '#e5e7eb'}`,
+                background: isActive ? '#f0fdf4' : 'white',
+                color: isActive ? '#059669' : '#6b7280',
+              }}>
+                {cls}
+                <span style={{
+                  marginLeft: '.35rem', fontSize: '.7rem', fontWeight: 800,
+                  color: clsCount === clsStudents.length && clsCount > 0 ? '#059669' : '#9ca3af',
                 }}>
-                  {cls}
-                  <span style={{
-                    marginLeft: '.35rem', fontSize: '.7rem', fontWeight: 800,
-                    color: clsCount === clsStudents.length && clsCount > 0 ? '#059669' : '#9ca3af',
-                  }}>
-                    {clsCount}/{clsStudents.length}
-                  </span>
-                </button>
-              );
-            })}
+                  {clsCount}/{clsStudents.length}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* ── Bulk actions: ทั้งโรงเรียน (เฉพาะแอดมินที่เห็นหลายห้อง) ── */}
+      {multiClass && (
+        <div style={{ display: 'flex', gap: '.5rem', marginBottom: '.4rem' }}>
+          <button type="button" onClick={selectAllSchool} style={{
+            flex: 1, padding: '.4rem', borderRadius: '8px', border: '1.5px solid #059669',
+            background: '#059669', color: 'white', fontFamily: 'inherit', fontWeight: 800, fontSize: '.78rem', cursor: 'pointer',
+          }}>
+            ✅ เลือกทั้งโรงเรียน
+          </button>
+          <button type="button" onClick={clearAllSchool} style={{
+            flex: 1, padding: '.4rem', borderRadius: '8px', border: '1.5px solid #e5e7eb',
+            background: 'white', color: '#6b7280', fontFamily: 'inherit', fontWeight: 700, fontSize: '.78rem', cursor: 'pointer',
+          }}>
+            ⬜ ล้างทั้งโรงเรียน
+          </button>
+        </div>
+      )}
+
+      {/* ── Bulk actions (scope = current visible) ─────── */}
+      <div style={{ display: 'flex', gap: '.5rem', marginBottom: '.55rem' }}>
+        <button type="button" onClick={selectVisible} style={{
+          flex: 1, padding: '.32rem', borderRadius: '8px', border: '1.5px solid #bbf7d0',
+          background: '#f0fdf4', color: '#059669', fontFamily: 'inherit', fontWeight: 700, fontSize: '.78rem', cursor: 'pointer',
+        }}>
+          ✅ เลือกทั้งหมด{multiClass ? ` (${activeClass})` : ''}
+        </button>
+        <button type="button" onClick={clearVisible} style={{
+          flex: 1, padding: '.32rem', borderRadius: '8px', border: '1.5px solid #e5e7eb',
+          background: '#f9fafb', color: '#6b7280', fontFamily: 'inherit', fontWeight: 700, fontSize: '.78rem', cursor: 'pointer',
+        }}>
+          ⬜ ล้างทั้งหมด{multiClass ? ` (${activeClass})` : ''}
+        </button>
+      </div>
+
+      {/* ── Count badge ───────────────────────────────── */}
+      <div style={{ display: 'flex', gap: '.75rem', alignItems: 'center', marginBottom: '.5rem' }}>
+        <span style={{ fontSize: '.78rem', color: '#7c3aed', fontWeight: 700 }}>
+          {multiClass
+            ? `ห้องนี้: ${visibleCount}/${visibleStudents.length} คน`
+            : `เลือกแล้ว: ${totalCount}/${scopeStudents.length} คน`}
+        </span>
+        {multiClass && (
+          <span style={{ fontSize: '.75rem', color: '#9ca3af', fontWeight: 600 }}>
+            รวมทุกห้อง: {totalCount}/{scopeStudents.length} คน
+          </span>
+        )}
+      </div>
+
+      {/* ── Student list ──────────────────────────────── */}
+      <div style={{ maxHeight: '42vh', overflowY: 'auto', border: '1.5px solid #f3f4f6', borderRadius: '10px', padding: '.25rem' }}>
+        {visibleStudents.map(s => (
+          <label key={s.id} style={{
+            display: 'flex', alignItems: 'center', gap: '.65rem',
+            padding: '.42rem .6rem', borderRadius: '8px', cursor: 'pointer', userSelect: 'none',
+            background: selected[s.id] ? '#f0fdf4' : 'transparent',
+            transition: 'background .12s',
+          }}>
+            <input
+              type="checkbox"
+              checked={!!selected[s.id]}
+              onChange={() => toggle(s.id)}
+              style={{ accentColor: '#059669', width: '16px', height: '16px', cursor: 'pointer', flexShrink: 0 }}
+            />
+            <span style={{ fontSize: '.85rem', color: '#1e293b', flex: 1 }}>{s.name}</span>
+          </label>
+        ))}
+        {visibleStudents.length === 0 && (
+          <div style={{ padding: '1.5rem', textAlign: 'center', color: '#9ca3af', fontSize: '.85rem' }}>
+            {isTeacher ? 'ไม่มีนักเรียนในห้องที่ดูแล' : 'ไม่พบนักเรียน'}
           </div>
         )}
-
-        {/* ── Bulk actions (scope = current visible) ─────── */}
-        <div style={{ display: 'flex', gap: '.5rem', marginBottom: '.55rem' }}>
-          <button type="button" onClick={selectVisible} style={{
-            flex: 1, padding: '.32rem', borderRadius: '8px', border: '1.5px solid #bbf7d0',
-            background: '#f0fdf4', color: '#059669', fontFamily: 'inherit', fontWeight: 700, fontSize: '.78rem', cursor: 'pointer',
-          }}>
-            ✅ เลือกทั้งหมด{multiClass ? ` (${activeClass})` : ''}
-          </button>
-          <button type="button" onClick={clearVisible} style={{
-            flex: 1, padding: '.32rem', borderRadius: '8px', border: '1.5px solid #e5e7eb',
-            background: '#f9fafb', color: '#6b7280', fontFamily: 'inherit', fontWeight: 700, fontSize: '.78rem', cursor: 'pointer',
-          }}>
-            ⬜ ล้างทั้งหมด{multiClass ? ` (${activeClass})` : ''}
-          </button>
-        </div>
-
-        {/* ── Count badge ───────────────────────────────── */}
-        <div style={{ display: 'flex', gap: '.75rem', alignItems: 'center', marginBottom: '.5rem' }}>
-          <span style={{ fontSize: '.78rem', color: '#7c3aed', fontWeight: 700 }}>
-            {multiClass
-              ? `ห้องนี้: ${visibleCount}/${visibleStudents.length} คน`
-              : `เลือกแล้ว: ${totalCount}/${scopeStudents.length} คน`}
-          </span>
-          {multiClass && (
-            <span style={{ fontSize: '.75rem', color: '#9ca3af', fontWeight: 600 }}>
-              รวมทุกห้อง: {totalCount}/{scopeStudents.length} คน
-            </span>
-          )}
-        </div>
-
-        {/* ── Student list ──────────────────────────────── */}
-        <div style={{ flex: 1, overflowY: 'auto', border: '1.5px solid #f3f4f6', borderRadius: '10px', padding: '.25rem' }}>
-          {visibleStudents.map(s => (
-            <label key={s.id} style={{
-              display: 'flex', alignItems: 'center', gap: '.65rem',
-              padding: '.42rem .6rem', borderRadius: '8px', cursor: 'pointer', userSelect: 'none',
-              background: selected[s.id] ? '#f0fdf4' : 'transparent',
-              transition: 'background .12s',
-            }}>
-              <input
-                type="checkbox"
-                checked={!!selected[s.id]}
-                onChange={() => toggle(s.id)}
-                style={{ accentColor: '#059669', width: '16px', height: '16px', cursor: 'pointer', flexShrink: 0 }}
-              />
-              <span style={{ fontSize: '.85rem', color: '#1e293b', flex: 1 }}>{s.name}</span>
-            </label>
-          ))}
-          {visibleStudents.length === 0 && (
-            <div style={{ padding: '1.5rem', textAlign: 'center', color: '#9ca3af', fontSize: '.85rem' }}>
-              {isTeacher ? 'ไม่มีนักเรียนในห้องที่ดูแล' : 'ไม่พบนักเรียน'}
-            </div>
-          )}
-        </div>
-
-        {/* ── Footer ───────────────────────────────────── */}
-        <div style={{ display: 'flex', gap: '.5rem', marginTop: '1rem' }}>
-          <button type="button" onClick={onClose} style={{
-            flex: 1, padding: '.55rem', borderRadius: '9px', border: '1.5px solid #e5e7eb',
-            background: 'white', color: '#6b7280', fontFamily: 'inherit', fontWeight: 700, fontSize: '.85rem', cursor: 'pointer',
-          }}>ยกเลิก</button>
-          <button type="button" onClick={handleSave} style={{
-            flex: 2, padding: '.55rem', borderRadius: '9px', border: 'none',
-            background: '#059669', color: 'white', fontFamily: 'inherit', fontWeight: 800, fontSize: '.85rem', cursor: 'pointer',
-          }}>💾 บันทึก ({totalCount} คน)</button>
-        </div>
-
       </div>
-    </div>,
-    document.body
+    </Modal>
   );
 }
 
@@ -932,10 +950,10 @@ export default function SpecialEventTab({ teacherClassFilter }) {
           isTeacher={isTeacher}
           teacherClassFilter={teacherClassFilter}
           allClassNames={availableClasses}
-          onSave={(participants) => {
+          onSave={(participants, participantsDate) => {
             setSpecialEvents(prev => ({
               ...prev,
-              [participantModalId]: { ...prev[participantModalId], participants },
+              [participantModalId]: { ...prev[participantModalId], participants, participantsDate },
             }));
             setParticipantModalId(null);
           }}
@@ -944,30 +962,22 @@ export default function SpecialEventTab({ teacherClassFilter }) {
       )}
 
       {/* Delete confirm */}
-      {deleteId && (
-        <div style={{
-          position: 'fixed', inset: 0, background: 'rgba(15,23,42,.4)', backdropFilter: 'blur(3px)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 400,
-        }}>
-          <div style={{ background: 'white', borderRadius: '16px', padding: '2rem', maxWidth: '360px', textAlign: 'center', boxShadow: '0 20px 60px rgba(0,0,0,.18)' }}>
-            <div style={{ fontSize: '2rem', marginBottom: '.5rem' }}>🗑️</div>
-            <div style={{ fontWeight: 800, fontSize: '1rem', marginBottom: '.4rem', color: '#1e293b' }}>ลบกิจกรรม?</div>
-            <div style={{ fontSize: '.85rem', color: '#6b7280', marginBottom: '1.25rem' }}>
-              "{specialEvents[deleteId]?.name}"<br />ข้อมูลนี้จะถูกลบถาวร ไม่สามารถกู้คืนได้
-            </div>
-            <div style={{ display: 'flex', gap: '.5rem', justifyContent: 'center' }}>
-              <button type="button" onClick={() => setDeleteId(null)} style={{
-                padding: '.42rem 1.1rem', borderRadius: '9px', border: '1.5px solid #d1d5db',
-                background: 'white', fontFamily: 'inherit', fontWeight: 700, fontSize: '.88rem', cursor: 'pointer',
-              }}>ยกเลิก</button>
-              <button type="button" onClick={() => handleDelete(deleteId)} style={{
-                padding: '.42rem 1.1rem', borderRadius: '9px', border: 'none',
-                background: '#dc2626', color: 'white', fontFamily: 'inherit', fontWeight: 800, fontSize: '.88rem', cursor: 'pointer',
-              }}>ลบ</button>
-            </div>
-          </div>
+      <Modal
+        isOpen={!!deleteId}
+        onClose={() => setDeleteId(null)}
+        title="🗑️ ลบกิจกรรม?"
+        size="sm"
+        footer={(
+          <>
+            <ModalCancelBtn onClick={() => setDeleteId(null)} />
+            <ModalConfirmBtn onClick={() => handleDelete(deleteId)} label="ลบ" color="#dc2626" />
+          </>
+        )}
+      >
+        <div style={{ fontSize: '.88rem', color: '#374151', textAlign: 'center', lineHeight: 1.6 }}>
+          "{specialEvents[deleteId]?.name}"<br />ข้อมูลนี้จะถูกลบถาวร ไม่สามารถกู้คืนได้
         </div>
-      )}
+      </Modal>
     </div>
   );
 }

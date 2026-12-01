@@ -53,6 +53,8 @@ export const STORAGE_KEYS = {
   lockedTerms:          'kt_lockedTerms',             // ภาคเรียนที่ถูกล็อก { "2567-0": true, "2567-1": true }
   specialHolidays:     'kt_specialHolidays',          // วันหยุดพิเศษ + วันเรียนทดแทน
   menuPermissions:      'kt_menuPermissions',          // { [userId]: { [tabId]: false } } — tab ที่ admin ซ่อนให้ user
+  tourRecords:          'kt_tourRecords',             // ผลการทำทัวร์แนะนำ [{id,role,name,className,status,version,lang,at}] (ซิงก์ขึ้น Firebase)
+  lang:                 'kt_lang',                    // ภาษาของระบบ (th/en) — ใช้กับข้อความทัวร์
   role:                 'kt_role',                    // บทบาทผู้ใช้ (admin/teacher/parent)
   sessionUser:          'kt_sessionUser',             // ข้อมูลผู้ใช้ที่ login อยู่ (name, email, className ฯลฯ)
 };

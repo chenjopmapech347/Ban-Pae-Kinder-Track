@@ -136,6 +136,7 @@ export default function ParentView() {
         {/* ปุ่ม Refresh — โหลดข้อมูลล่าสุดจากครู */}
         {isFirebaseConfigured && (
           <button
+            data-tour="parent-refresh"
             onClick={handleRefresh}
             disabled={refreshing}
             title="โหลดข้อมูลล่าสุดจากครู"
@@ -184,7 +185,7 @@ export default function ParentView() {
 
 
       {/* ผลการประเมินพัฒนาการ 4 ด้าน */}
-      <div {...ui('glass-card mb-6')}>
+      <div data-tour="parent-results" {...ui('glass-card mb-6')}>
         <h3 {...ui('mb-3')}>📊 ผลการประเมินพัฒนาการทั้ง 4 ด้าน (ปีการศึกษา {academicYear})</h3>
         {hasDevScores
           ? <DomainSummarySection devDomains={devDomains} academicYear={academicYear} />
@@ -192,7 +193,7 @@ export default function ParentView() {
       </div>
 
       {/* ความคิดเห็นของผู้ปกครอง */}
-      <div {...ui('glass-card mb-6')}>
+      <div data-tour="parent-comment" {...ui('glass-card mb-6')}>
         <h3 {...ui('mb-3')}>💬 ความคิดเห็นของผู้ปกครอง (ปีการศึกษา {academicYear})</h3>
         <p style={{ fontSize: '.78rem', color: '#6b7280', margin: '0 0 .75rem' }}>
           พิมพ์ความคิดเห็นต่อพัฒนาการของบุตร-หลานได้ที่นี่ ครูจะนำไปพิมพ์ในสมุดรายงานประจำตัว (อ.01) โดยไม่ต้องใช้กระดาษให้ปริ้นท์ซ้ำ
@@ -261,7 +262,7 @@ export default function ParentView() {
       )}
 
       {/* Attendance */}
-      <div {...ui('glass-card mb-6')}>
+      <div data-tour="parent-attendance" {...ui('glass-card mb-6')}>
         <h3 {...ui('mb-4')}>📅 สถิติการมาเรียน</h3>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: '0.75rem', marginBottom: '1rem' }}>
           <div style={{ textAlign: 'center', background: '#d1fae5', borderRadius: '14px', padding: '1rem' }}>
@@ -295,7 +296,7 @@ export default function ParentView() {
 
 
       {/* Physical Info */}
-      <div {...ui('glass-card mb-6')}>
+      <div data-tour="parent-body" {...ui('glass-card mb-6')}>
         <h3 {...ui('mb-3')}>📏 ข้อมูลร่างกาย</h3>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
           <div style={{ background: '#dbeafe', borderRadius: '12px', padding: '0.75rem', textAlign: 'center' }}>

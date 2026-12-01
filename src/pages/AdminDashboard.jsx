@@ -51,6 +51,7 @@ const YearEndTab             = lazy(() => import('../components/admin/YearEndTab
 const SystemLogTab           = lazy(() => import('../components/admin/SystemLogTab'));
 const SystemSettingsTab      = lazy(() => import('../components/admin/SystemSettingsTab'));
 const HelpTab                = lazy(() => import('../components/admin/HelpTab'));
+const TourStatusTab          = lazy(() => import('../components/admin/TourStatusTab'));
 const BulkActivityScoreTab   = lazy(() => import('../components/admin/BulkActivityScoreTab'));
 const AbilityAssessmentTab   = lazy(() => import('../components/admin/AbilityAssessmentTab'));
 
@@ -162,6 +163,7 @@ const TAB_GROUPS = [
     color: '#7c3aed',
     tabs: [
       { id: 'help', label: '📖 คู่มือการใช้งาน' },
+      { id: 'tourstatus', label: '🎓 สถานะทัวร์แนะนำ' },
     ],
   },
 ];
@@ -268,6 +270,7 @@ export default function AdminDashboard() {
           {activeTab === 'syssettings'        && <SystemSettingsTab />}
           {activeTab === 'systemlog'          && <SystemLogTab />}
           {activeTab === 'help'             && <HelpTab />}
+          {activeTab === 'tourstatus'       && <TourStatusTab />}
         </Suspense>
         </ErrorBoundary>
       </div>

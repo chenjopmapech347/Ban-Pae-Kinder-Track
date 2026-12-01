@@ -125,6 +125,8 @@ export default function DashboardSidebar({ groups, activeTab, onTabChange, badge
               {!collapsed ? (
                 <button
                   type="button"
+                  data-tour-group={group.label}
+                  data-tour-tabs={group.tabs.map(x => x.id).join(',')}
                   onClick={() => toggleGroup(group.label)}
                   style={{
                     width: '100%', display: 'flex', alignItems: 'center',
@@ -179,6 +181,7 @@ export default function DashboardSidebar({ groups, activeTab, onTabChange, badge
                       >
                         <button
                           type="button"
+                          data-tour={`tab-${t.id}`}
                           onClick={() => handleTabChange(t.id)}
                           style={{
                             width: '100%',

@@ -4,7 +4,7 @@
 //   - รายการที่เครื่องนี้ไม่ได้แตะ → ใช้ฉบับบน Firebase (ได้การแก้ของคนอื่นมาด้วย)
 // ป้องกันกรณีเครื่องที่ข้อมูลเก่าส่งรายการทั้งก้อนไปทับงานของคนอื่น
 
-export const MERGE_FIELDS = ['students', 'teachers', 'classes', 'announcements', 'mediaRecords', 'mediaBorrowRecords', 'specialHolidays'];
+export const MERGE_FIELDS = ['students', 'teachers', 'classes', 'announcements', 'mediaRecords', 'mediaBorrowRecords', 'specialHolidays', 'tourRecords'];
 
 const keyOf = (item) => (item && item.id != null ? String(item.id) : null);
 /** JSON ที่เรียงคีย์คงที่ (Firestore คืนคีย์เรียงต่างจากในเครื่อง) ทิ้งค่า undefined — ใช้เทียบค่าสองฉบับ */

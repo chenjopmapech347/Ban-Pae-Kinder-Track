@@ -276,6 +276,8 @@ export function AppProvider({ children }) {
   const [parentCommentRecords, setParentCommentRecords] = useLocalStorage(STORAGE_KEYS.parentCommentRecords, {});
   const [abilityAssessments,  setAbilityAssessments]  = useLocalStorage(STORAGE_KEYS.abilityAssessments, {});
   const [autoDevLedger,       setAutoDevLedger]       = useLocalStorage(STORAGE_KEYS.autoDevLedger, {});
+  const [tourRecords,         setTourRecords]         = useLocalStorage(STORAGE_KEYS.tourRecords, []);
+  const [lang,                setLang]                = useLocalStorage(STORAGE_KEYS.lang, 'th');
   const [measurementDates, setMeasurementDates] = useLocalStorage(STORAGE_KEYS.measurementDates, {
     t1m1: '', // ภาคเรียน 1 ครั้งที่ 1 (อ้างอิง มิ.ย.)
     t1m2: '', // ภาคเรียน 1 ครั้งที่ 2 (อ้างอิง ก.ย.)
@@ -395,6 +397,7 @@ export function AppProvider({ children }) {
       mediaBorrowRecords,
       imgbbApiKey,
       abilityAssessments,
+      tourRecords,
       cornerDefs,
       innerCornerDefs,
       classInnerCornerKeys,
@@ -433,6 +436,7 @@ export function AppProvider({ children }) {
       mediaBorrowRecords,
       imgbbApiKey,
       abilityAssessments,
+      tourRecords,
       cornerDefs,
       innerCornerDefs,
       classInnerCornerKeys,
@@ -503,6 +507,7 @@ export function AppProvider({ children }) {
     if (payload.mediaBorrowRecords) setMediaBorrowRecords(payload.mediaBorrowRecords);
     if (payload.imgbbApiKey) setImgbbApiKey(payload.imgbbApiKey);
     if (payload.abilityAssessments) setAbilityAssessments(payload.abilityAssessments);
+    if (Array.isArray(payload.tourRecords)) setTourRecords(payload.tourRecords);
     // บันทึกรายเดือน/รายวัน
     if (payload.nutritionRecords) setNutritionRecords(mergeDaily ? (prev) => deepMergeObjects(prev, payload.nutritionRecords) : payload.nutritionRecords);
     if (payload.milkRecords) setMilkRecords(mergeDaily ? (prev) => deepMergeObjects(prev, payload.milkRecords) : payload.milkRecords);
@@ -554,6 +559,7 @@ export function AppProvider({ children }) {
     setMediaBorrowRecords,
     setImgbbApiKey,
     setAbilityAssessments,
+    setTourRecords,
     setNutritionRecords,
     setMilkRecords,
     setLunchRecords,
@@ -756,11 +762,12 @@ export function AppProvider({ children }) {
           else if (f === 'mediaRecords') setMediaRecords(list);
           else if (f === 'mediaBorrowRecords') setMediaBorrowRecords(list);
           else if (f === 'specialHolidays') setSpecialHolidays(list);
+          else if (f === 'tourRecords') setTourRecords(list);
         });
       }
     }
     return result;
-  }, [rememberBase, setStudents, setTeachers, setClasses, setAnnouncements, setMediaRecords, setMediaBorrowRecords, setSpecialHolidays, restoreSnapshotData]);
+  }, [rememberBase, setStudents, setTeachers, setClasses, setAnnouncements, setMediaRecords, setMediaBorrowRecords, setSpecialHolidays, setTourRecords, restoreSnapshotData]);
 
   // ─── Firebase Sync ──────────────────────────────────────
   const syncPushToFirebase = useCallback(async () => {
@@ -1193,7 +1200,7 @@ export function AppProvider({ children }) {
     pickupRecords, mediaRecords, cornerRecords, innerCornerRecords,
     healthCheckRecords, illnessCheckRecords, toothBrushRecords,
     lunchRecords, milkRecords, nutritionRecords, dailyRoutineRecords, studentReportRecords, parentCommentRecords,
-    specialEvents, specialHolidays, abilityAssessments,
+    specialEvents, specialHolidays, abilityAssessments, tourRecords,
     cornerDefs, innerCornerDefs,
     // ตั้งค่าที่ต้องมีผลกับทุกเครื่องทันที (เดิมไม่ได้ watch → แก้แล้วไม่ถูกส่งขึ้น Firebase จนกว่าจะมีข้อมูลอื่นเปลี่ยน)
     schoolTerms, lockedTerms, currentTerm, classInnerCornerKeys, classOuterCornerKeys,
@@ -2257,6 +2264,8 @@ export function AppProvider({ children }) {
     setMenuPermissions,
     // ประเมินความสามารถผู้เรียน หลักสูตรปฐมวัย 2560
     abilityAssessments,    setAbilityAssessments,
+    tourRecords,           setTourRecords,
+    lang,                  setLang,
     autoDevLedger,
   };
 

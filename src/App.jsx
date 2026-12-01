@@ -11,6 +11,7 @@ const StudentReportTab = lazy(() => import('./components/admin/StudentReportTab'
 import EvaluationForm from './components/EvaluationForm';
 import StudentModal from './components/StudentModal';
 import ChangePasswordModal from './components/ChangePasswordModal';
+import TourController from './components/ui/TourController';
 import { version as APP_VERSION } from '../package.json';
 import { ui, useViewport } from './ui/ui';
 
@@ -41,7 +42,7 @@ function AppShell() {
     autoSyncStatus, autoSyncError, lastSyncFailed, snapshotSizeKB,
     pullSyncStatus, isFirebaseConfigured,
     syncPushToFirebase, syncPullFromFirebase,
-    schools, schoolLogo,
+    schools, schoolLogo, lang, setLang,
   } = useApp();
 
   const [manualSaveStatus, setManualSaveStatus] = useState('idle');   // idle | saving | done | error
@@ -127,7 +128,7 @@ function AppShell() {
         </div>
 
         <div {...ui('flex items-center gap-2', { flexWrap: 'wrap' })}>
-          <select value={academicYear} onChange={(e) => setAcademicYear(e.target.value)}>
+          <select data-tour="hdr-year" value={academicYear} onChange={(e) => setAcademicYear(e.target.value)}>
             {academicYears.map((y) => (
               <option key={y} value={y}>ปีการศึกษา {y}</option>
             ))}
@@ -215,7 +216,7 @@ function AppShell() {
 
           {/* ── ปุ่ม รีเฟรช (manual pull) ── */}
           {isFirebaseConfigured && (
-            <button type="button"
+            <button type="button" data-tour="hdr-sync"
               onClick={handleManualRefresh}
               disabled={manualPullStatus === 'pulling' || pullSyncStatus === 'pulling'}
               style={{
@@ -239,6 +240,27 @@ function AppShell() {
             </button>
           )}
 
+          {/* ── ทัวร์แนะนำการใช้งาน + สลับภาษา (TH/EN) ── */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '.35rem' }}>
+            <button type="button" onClick={() => window.dispatchEvent(new Event('kt-tour-start'))}
+              title={lang === 'en' ? 'Replay the guided tour' : 'ดูทัวร์แนะนำการใช้งานอีกครั้ง'}
+              style={{
+                background: 'rgba(255,255,255,0.15)', color: 'white', border: '1.5px solid rgba(255,255,255,0.3)',
+                borderRadius: '999px', padding: '.35rem .85rem', fontSize: '.8rem', fontWeight: 700,
+                cursor: 'pointer', fontFamily: 'inherit',
+              }}>
+              🎓 {lang === 'en' ? 'Tour' : 'ทัวร์'}
+            </button>
+            <button type="button" onClick={() => setLang(lang === 'en' ? 'th' : 'en')}
+              title={lang === 'en' ? 'Language of the tour: English (click for Thai)' : 'ภาษาของทัวร์: ไทย (กดเพื่อเปลี่ยนเป็น English)'}
+              style={{
+                background: 'rgba(255,255,255,0.15)', color: 'white', border: '1.5px solid rgba(255,255,255,0.3)',
+                borderRadius: '999px', padding: '.35rem .7rem', fontSize: '.8rem', fontWeight: 800,
+                cursor: 'pointer', fontFamily: 'inherit',
+              }}>
+              {lang === 'en' ? 'EN' : 'TH'}
+            </button>
+          </div>
 
           <div {...ui('flex items-center gap-2')}>
             <div {...ui('user-avatar')}>{ROLE_AVATAR[role] ?? '?'}</div>
@@ -336,6 +358,7 @@ function AppShell() {
 
       <StudentModal key="add-student" isOpen={isAdding} onClose={() => setIsAdding(false)} onSave={addStudent} />
       <ChangePasswordModal isOpen={changePwOpen} onClose={() => setChangePwOpen(false)} />
+      <TourController />
 
       {/* ── localStorage quota warning toast ── */}
       {lsQuotaWarning && (

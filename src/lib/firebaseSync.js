@@ -8,7 +8,7 @@
  *     { className, updatedAt, students: { [studentId]: { indicators: {...} } } }
  */
 import {
-  doc, setDoc, getDoc, getDocFromServer, getDocs, getDocsFromServer, serverTimestamp, collection, deleteField,
+  doc, setDoc, getDoc, getDocFromServer, getDocs, getDocsFromServer, serverTimestamp, collection, deleteField, updateDoc, FieldPath,
 } from 'firebase/firestore';
 import { db, isFirebaseConfigured } from './firebase';
 
@@ -309,6 +309,28 @@ export async function pushDailyDataToFirebase(dailyData) {
       } catch (e) { firstErr = firstErr ?? e; }
     }));
     if (firstErr) return { ok: false, message: friendlyErr(firstErr) };
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, message: friendlyErr(e) };
+  }
+}
+
+/**
+ * ลบ key เดียวของข้อมูลรายวันออกจาก Firestore (เช่น ลบกิจกรรมวันสำคัญ)
+ * pushDailyDataToFirebase ส่งเฉพาะ key ที่เพิ่ม/แก้ด้วย merge — key ที่ลบในเครื่องจึงไม่ถูกลบบนเซิร์ฟเวอร์เอง
+ * และจะกลับมาตอนดึงข้อมูลใหม่ → ต้องสั่งลบ key นั้นตรง ๆ ทั้งใน shard และเอกสารเดิม (latest)
+ */
+export async function deleteDailyKey(field, key) {
+  if (!isFirebaseConfigured || !db) return { ok: true, local: true };
+  if (!DAILY_FIELDS.includes(field)) return { ok: false, message: 'field ไม่ถูกต้อง' };
+  try {
+    await setDoc(doc(db, 'schools', SCHOOL_ID, 'dailyData', shardId(field, bucketOf(key))),
+      { field, updatedAt: serverTimestamp(), data: { [key]: deleteField() } }, { merge: true });
+    try {
+      // เอกสารเดิม dailyData/latest (ถ้ามี key นี้อยู่) — ไม่มีเอกสาร/ไม่มี key ก็ข้ามได้
+      await updateDoc(dailyDataRef(), new FieldPath(field, key), deleteField());
+    } catch { /* ไม่มีเอกสารเดิม */ }
+    sentMap(field).delete(key);
     return { ok: true };
   } catch (e) {
     return { ok: false, message: friendlyErr(e) };

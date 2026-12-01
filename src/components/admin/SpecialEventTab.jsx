@@ -2,6 +2,7 @@ import { useState, useMemo, useCallback, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import Modal, { ModalCancelBtn, ModalConfirmBtn } from '../Modal';
 import { ui } from '../../ui/ui';
+import { deleteDailyKey } from '../../lib/firebaseSync';
 import { INDICATORS_DATA_68 } from '../../data/indicatorsData_68';
 
 import { compareStudents, compareClassNames, compareByClassThenCode } from '../../utils/helpers';
@@ -728,22 +729,29 @@ export default function SpecialEventTab({ teacherClassFilter }) {
       return next;
     });
     setDeleteId(null);
+    // ลบบนฐานข้อมูลด้วย — ไม่งั้นกิจกรรมที่ลบจะกลับมาเมื่อรีโหลด/ดึงข้อมูลใหม่
+    deleteDailyKey('specialEvents', id).then((r) => {
+      if (!r.ok) window.alert?.('ลบในเครื่องแล้ว แต่ลบบน Cloud ไม่สำเร็จ: ' + (r.message ?? '') + '\nกิจกรรมอาจกลับมาเมื่อรีโหลด ลองลบอีกครั้งเมื่อเครือข่ายพร้อม');
+    });
   }, [setSpecialEvents]);
 
   const editEvent = editId ? specialEvents[editId] : null;
 
-  // Import preset events (skip any that already exist by id)
-  const handleImportPresets = useCallback(() => {
-    const existing = Object.keys(specialEvents);
-    const toAdd = PRESET_EVENTS.filter(ev => !existing.includes(ev.id));
-    if (toAdd.length === 0) {
-      alert('นำเข้าแล้วทั้งหมด ไม่มีกิจกรรมตัวอย่างใหม่ที่ต้องเพิ่ม');
-      return;
+  // เพิ่มกิจกรรมตั้งต้น 3 รายการ (ปีใหม่ / วันเด็ก / มาฆบูชา) ให้ครั้งเดียวต่อเครื่อง เฉพาะที่ยังไม่มี
+  // (ใช้ข้อมูลจาก PRESET_EVENTS — ไม่มีปุ่มนำเข้าแล้ว จึงไม่เพิ่มรายการอื่นกลับมาเอง)
+  useEffect(() => {
+    if (isTeacher) return;
+    const FLAG = 'kt_specialSeed_ny_cd_mk_2570';
+    try { if (localStorage.getItem(FLAG)) return; } catch { return; }
+    const SEED_IDS = ['preset_newyear_2570', 'preset_childrensday_2570', 'preset_makha_2570'];
+    const toAdd = PRESET_EVENTS.filter(ev => SEED_IDS.includes(ev.id) && !(ev.id in specialEvents));
+    if (toAdd.length > 0) {
+      const batch = {};
+      toAdd.forEach(ev => { batch[ev.id] = ev; });
+      setSpecialEvents(prev => ({ ...prev, ...batch }));
     }
-    const batch = {};
-    toAdd.forEach(ev => { batch[ev.id] = ev; });
-    setSpecialEvents(prev => ({ ...prev, ...batch }));
-  }, [specialEvents, setSpecialEvents]);
+    try { localStorage.setItem(FLAG, '1'); } catch { /* ignore */ }
+  }, [isTeacher, specialEvents, setSpecialEvents]);
 
   // Stat helpers
   function participantCount(ev) {
@@ -762,12 +770,6 @@ export default function SpecialEventTab({ teacherClassFilter }) {
       <div {...ui('page-header')}>
         <h2>🎉 กิจกรรมวันสำคัญ</h2>
         <div style={{ display: 'flex', gap: '.5rem' }}>
-          {!isTeacher && (
-            <button type="button" {...ui('btn btn-secondary')} onClick={handleImportPresets}
-              title="นำเข้ากิจกรรมตัวอย่างปีการศึกษา 2569 (13 กิจกรรม)">
-              📋 นำเข้าตัวอย่าง 2569
-            </button>
-          )}
           <button type="button" {...ui('btn btn-primary')} onClick={() => setAddModal(true)}>
             ➕ เพิ่มกิจกรรม
           </button>
@@ -819,15 +821,6 @@ export default function SpecialEventTab({ teacherClassFilter }) {
           <div style={{ fontSize: '2.5rem', marginBottom: '.75rem' }}>🎉</div>
           <div style={{ fontWeight: 700, marginBottom: '.4rem', color: '#374151' }}>ยังไม่มีกิจกรรมวันสำคัญ</div>
           <div style={{ fontSize: '.85rem', marginBottom: '1.2rem' }}>กด "เพิ่มกิจกรรม" เพื่อเริ่มต้นบันทึก</div>
-          {!isTeacher && (
-            <button type="button" onClick={handleImportPresets} style={{
-              padding: '.45rem 1.2rem', borderRadius: '10px', border: '1.5px solid #7c3aed',
-              background: '#ede9fe', color: '#6d28d9', fontFamily: 'inherit',
-              fontWeight: 700, fontSize: '.85rem', cursor: 'pointer',
-            }}>
-              📋 นำเข้ากิจกรรมตัวอย่างปีการศึกษา 2569 (13 กิจกรรม)
-            </button>
-          )}
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '.6rem' }}>

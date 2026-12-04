@@ -102,8 +102,9 @@ function genderOf(student) {
   if (g === 'ชาย' || g === 'male' || g === 'M' || g === 'm') return 'ชาย';
   if (g === 'หญิง' || g === 'female' || g === 'F' || g === 'f') return 'หญิง';
   // fallback: อ่านจากชื่อตามธรรมเนียมไทย
-  if (student.name?.includes('ชาย')) return 'ชาย';
-  if (student.name?.includes('หญิง')) return 'หญิง';
+  const nm = (student.name ?? '').replace(/\s/g, '');
+  if (nm.includes('ชาย') || /^(ด\.?ช\.?|ดช)/.test(nm)) return 'ชาย';
+  if (nm.includes('หญิง') || /^(ด\.?ญ\.?|ดญ)/.test(nm)) return 'หญิง';
   return '';   // ไม่ทราบเพศ — ไม่คำนวณผลอัตโนมัติ (ให้ครูระบุเพศก่อน)
 }
 
@@ -190,6 +191,11 @@ export default function NutritionTab({ teacherClassFilter = null }) {
     });
     return out;
   }, [draftState, classStudents, selDate]);
+
+  const noGenderCount = useMemo(
+    () => classStudents.filter(s => !genderOf(s)).length,
+    [classStudents],
+  );
 
   const switchRecord = useCallback((cls, date) => {
     const k = recKey(cls, academicYear, date);
@@ -561,6 +567,20 @@ ${schoolLogo ? `<div style="text-align:center;margin-bottom:4px"><img src="${sch
         </div>
       )}
 
+      {/* ── เตือน: นักเรียนที่ไม่มีข้อมูลเพศ (ระบบจึงไม่คำนวณผลให้) ── */}
+      {noGenderCount > 0 && (
+        <div role="alert" style={{
+          background:'#fff7ed', border:'1.5px solid #fb923c', color:'#9a3412',
+          borderRadius:'10px', padding:'.55rem .85rem', margin:'0 0 .75rem',
+          fontSize:'.8rem', fontWeight:700, lineHeight:1.6,
+        }}>
+          ⚠ มีนักเรียน {noGenderCount} คนที่ไม่มีข้อมูลเพศ (แถวสีส้มด้านล่าง) — ระบบจึงไม่คำนวณผลน้ำหนัก/ส่วนสูงให้
+          <div style={{ fontWeight:500, fontSize:'.75rem' }}>
+            วิธีแก้: ไปที่เมนู "นักเรียน" → เปิดข้อมูลเด็กคนนั้น → เลือกเพศ → กลับมากดปุ่ม "คำนวณ" ที่แถวนั้น
+          </div>
+        </div>
+      )}
+
       {/* ── Table ── */}
       {classStudents.length === 0 ? (
         <div style={{ textAlign:'center', color:'#9ca3af', padding:'3rem' }}>ไม่พบนักเรียนในห้อง {selClass}</div>
@@ -593,11 +613,19 @@ ${schoolLogo ? `<div style="text-align:center;margin-bottom:4px"><img src="${sch
                 const hc = resultColor(r.heightForAge);
                 const whc = resultColor(r.weightForHeight);
                 return (
-                  <tr key={s.id} style={{ background: idx%2===0 ? 'white' : '#f8fffe' }}>
+                  <tr key={s.id} style={{ background: !gender ? '#ffedd5' : idx%2===0 ? 'white' : '#f8fffe', outline: !gender ? '2px solid #fb923c' : undefined, outlineOffset: '-2px' }}>
                     <td style={tdc({ color:'#6b7280', fontWeight:700 })}>{idx+1}</td>
-                    <td style={{ ...tdc(), textAlign:'left', paddingLeft:'8px' }}>{s.name}</td>
-                    <td style={tdc({ color: gender==='ชาย' ? '#1e40af' : '#be185d', fontWeight:700 })}>
-                      {gender === 'ชาย' ? '♂ ชาย' : '♀ หญิง'}
+                    <td style={{ ...tdc(), textAlign:'left', paddingLeft:'8px' }}>
+                      {s.name}
+                      {!gender && (
+                        <div style={{ marginTop:'2px', fontSize:'.68rem', fontWeight:700, color:'#c2410c' }}>
+                          ⚠ ไม่มีข้อมูลเพศ — ระบบไม่คำนวณผลให้
+                        </div>
+                      )}
+                    </td>
+                    <td style={tdc({ color: gender==='ชาย' ? '#1e40af' : gender==='หญิง' ? '#be185d' : '#b45309', fontWeight:700, background: gender ? undefined : '#fffbeb' })}
+                      title={gender ? undefined : 'ไม่มีข้อมูลเพศของนักเรียน — ระบบจึงไม่คำนวณผลให้ กรุณาระบุเพศที่เมนูนักเรียน'}>
+                      {gender === 'ชาย' ? '♂ ชาย' : gender === 'หญิง' ? '♀ หญิง' : '⚠ ไม่ระบุเพศ'}
                     </td>
                     {/* อายุ ปี */}
                     <td style={tdc({ background: r.hasBirthDate ? '#f0fdf4' : undefined })}>

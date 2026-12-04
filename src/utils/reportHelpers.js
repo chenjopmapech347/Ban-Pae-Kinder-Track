@@ -142,9 +142,9 @@ export function rawScoreFromIndicator(student, domainId, standardId, indicatorId
 export function genderOf(student) {
   if (student?.gender === 'male' || student?.gender === 'ชาย') return 'male';
   if (student?.gender === 'female' || student?.gender === 'หญิง') return 'female';
-  const name = student?.name ?? '';
-  if (name.includes('เด็กชาย') || name.includes('ชาย')) return 'male';
-  if (name.includes('เด็กหญิง') || name.includes('หญิง')) return 'female';
+  const name = (student?.name ?? '').replace(/\s/g, '');
+  if (name.includes('ชาย') || /^(ด\.?ช\.?|ดช)/.test(name)) return 'male';
+  if (name.includes('หญิง') || /^(ด\.?ญ\.?|ดญ)/.test(name)) return 'female';
   return 'unknown';
 }
 

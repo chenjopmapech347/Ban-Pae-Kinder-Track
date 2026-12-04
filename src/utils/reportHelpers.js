@@ -4,6 +4,7 @@
  * extracted จาก StudentReportTab.jsx เพื่อลดขนาดไฟล์
  */
 import { GROWTH_TABLE, DEV_ASSESS_DOMAINS } from '../data/reportConstants';
+import { WHO_W_A, WHO_H_A, interpRef } from '../components/GrowthReferencePanel';
 import { INDICATORS_DATA_68 } from '../data/indicatorsData_68';
 import { COMPETENCY_ACTIVITY_MAP } from '../data/competencyActivityMap';
 
@@ -21,9 +22,19 @@ export function getGrowthLevel(value, low, high) {
 export function calcGrowthLevels(ageYear, ageMonth, weight, height, gender) {
   const key = `${ageYear}-${ageMonth}`;
   const row = GROWTH_TABLE[key];
-  if (!row) return { weightLevel: 0, heightLevel: 0 };
   if (gender !== 'male' && gender !== 'female') return { weightLevel: 0, heightLevel: 0 };  // ไม่ทราบเพศ → ไม่ตัดสิน
   const isMale = gender === 'male';
+  if (!row) {
+    // อายุนอกช่วงที่ GROWTH_TABLE มี (เช่น 6 ปี 1 เดือนขึ้นไป) → ประมาณค่าเกณฑ์ ±2SD เดียวกับหน้าภาวะโภชนาการ
+    const w = interpRef(WHO_W_A, ageYear, ageMonth);
+    const h = interpRef(WHO_H_A, ageYear, ageMonth);
+    if (!w || !h) return { weightLevel: 0, heightLevel: 0 };
+    const gi = isMale ? 0 : 2;
+    return {
+      weightLevel: getGrowthLevel(weight, w[gi] - 2 * w[gi + 1], w[gi] + 2 * w[gi + 1]),
+      heightLevel: getGrowthLevel(height, h[gi] - 2 * h[gi + 1], h[gi] + 2 * h[gi + 1]),
+    };
+  }
   const wl = isMale ? row.bwl : row.gwl;
   const wh = isMale ? row.bwh : row.gwh;
   const hh = isMale ? row.bhh : row.ghh;

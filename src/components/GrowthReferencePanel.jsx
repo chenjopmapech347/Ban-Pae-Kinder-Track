@@ -24,7 +24,7 @@ const LEGACY_H = {
   '2-6':  [91.25, 3.475, 89.35, 3.475],
   '7-0':  [120.10, 4.850, 119.55, 4.825],
 };
-const KEYS_FROM_TABLE = ['3-0', '3-6', '4-0', '4-6', '5-0', '5-6', '6-0', '6-6'];
+const KEYS_FROM_TABLE = ['3-0', '3-6', '4-0', '4-6', '5-0', '5-6', '6-0'];
 function buildTable(legacy, bl, bh, gl, gh) {
   const out = { ...legacy };
   KEYS_FROM_TABLE.forEach(k => { out[k] = fromGrowthTable(k, bl, bh, gl, gh) ?? legacy[k]; });
@@ -86,8 +86,8 @@ export function calcWHResult(weight, height, gender) {
   return 'อ้วน';
 }
 
-export const AGE_KEYS   = ['2-0','2-6','3-0','3-6','4-0','4-6','5-0','5-6','6-0','6-6','7-0'];
-export const AGE_MONTHS = [24, 30, 36, 42, 48, 54, 60, 66, 72, 78, 84];
+export const AGE_KEYS   = ['2-0','2-6','3-0','3-6','4-0','4-6','5-0','5-6','6-0','7-0'];
+export const AGE_MONTHS = [24, 30, 36, 42, 48, 54, 60, 66, 72, 84];
 
 export function nearestKey(ageYear, ageMonth) {
   const totalMonths = ageYear * 12 + ageMonth;
